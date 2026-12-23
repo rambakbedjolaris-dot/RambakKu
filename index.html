@@ -6,6 +6,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
 <meta name="mobile-web-app-capable" content="yes">
+<!-- Config deploy (bisa diganti saat build Vercel); localStorage user menang jika pernah diubah manual -->
+<meta name="rk-supabase-url" content="https://ltlgqlirvgkjdderrmxw.supabase.co">
+<meta name="rk-supabase-key" content="sb_publishable_2VxOyAo_WxFbrt3evayZCQ_U0YMLIBm">
+<script>window.RAMBAKKU_CONFIG=window.RAMBAKKU_CONFIG||{};</script>
+<script src="config.js"></script>
 <meta name="claude:search" content="RambakKu adalah aplikasi pencatatan usaha kecil rambak bawang: input penjualan harian ke pasar/catering/rumah, input belanja bahan, dashboard laba-rugi harian, laporan laba rugi per periode, arus kas dan piutang bon, serta data master pasar/jenis rambak/kategori belanja, tersimpan di Supabase.">
 <style>
   :root{
@@ -143,7 +148,8 @@
   <section class="page" id="page-setting">
     <div class="card">
       <h3>Koneksi Database (Supabase)</h3>
-      <p style="font-size:13px;color:var(--muted);margin-top:0">Isi sekali saja. Data disimpan di browser HP/komputer ini.</p>
+      <p style="font-size:13px;color:var(--muted);margin-top:0">Aplikasi otomatis memakai koneksi bawaan. Field di bawah hanya untuk melihat status atau pindah database (simpanan override ada di browser ini).</p>
+      <p id="set-status" style="font-size:13px;margin:8px 0 0;font-weight:bold;color:var(--muted);">Status: memeriksa…</p>
       <label>SUPABASE_URL</label>
       <input type="text" id="set-url" placeholder="https://xxxx.supabase.co">
       <label>SUPABASE_ANON_KEY</label>
@@ -192,9 +198,15 @@
       <h3>Input Penjualan</h3>
       <label>Tanggal</label><input type="date" id="j-tanggal">
       <label>Tujuan Jual</label><select id="j-tujuan"></select>
+      <div id="j-bakul-wrap">
+        <label for="j-bakul">Bakul Tujuan</label>
+        <select id="j-bakul"></select>
+        <p id="j-bakul-hint" style="font-size:12px;color:var(--muted);margin:4px 0 0;display:none"></p>
+      </div>
       <label>Jenis Rambak</label><select id="j-jenis"></select>
       <label>Jumlah Terjual (Bungkus)</label><input type="number" id="j-jumlah" min="0" placeholder="Contoh: 20">
       <label>Harga Jual per Bungkus (Rp)</label><input type="number" id="j-harga" min="0">
+      <p style="font-size:12px;color:var(--muted);margin:4px 0 0">Otomatis dari jenis rambak; boleh diubah manual jika perlu.</p>
       <label>Total Penjualan</label><input type="text" id="j-total" disabled>
       <label>Cara Bayar</label>
       <select id="j-bayar"><option value="Cash">Cash</option><option value="Transfer">Transfer</option><option value="Bon">Bon (hutang, bayar nanti)</option></select>
@@ -279,11 +291,9 @@
     </div>
     <div class="card">
       <h3>Jenis Rambak & Harga Jual</h3>
+      <p style="font-size:13px;color:var(--muted);margin-top:0">Hanya dua jenis standar. Harga terisi otomatis di form penjualan (bisa disesuaikan manual per transaksi).</p>
       <div id="m-jenisList"></div>
-      <label>Tambah Jenis Baru</label>
-      <input type="text" id="m-jenisNama" placeholder="Nama jenis rambak">
-      <input type="number" id="m-jenisHarga" placeholder="Harga jual per bungkus">
-      <button class="btn secondary" onclick="tambahJenis()">Tambah</button>
+      <button class="btn secondary" type="button" onclick="sinkronProdukKatalog()">Sinkronkan ke Database</button>
     </div>
     <div class="card">
       <h3>Kategori Belanja</h3>
@@ -308,20 +318,85 @@ const sum = (arr, f) => arr.reduce((s,x)=>s+Number(f(x)||0),0);
 const inferTipe = n => { const s=n.toLowerCase(); if(s.startsWith('catering')) return 'catering'; if(s.includes('rumah')) return 'rumah'; return 'pasar'; };
 const ck = r => { if(r.error) throw r.error; return r.data; };
 const numOrText = v => (v!==''&&!isNaN(+v)) ? +v : v;
+const GENERATED_TOTAL_ERR = /cannot insert a non-DEFAULT value into column "total"/i;
+/** Kolom total di DB bisa GENERATED ALWAYS — jangan kirim di insert/update. */
+function withoutTotalField(payload){
+  const p = { ...payload };
+  delete p.total;
+  return p;
+}
+async function insertTransaksi(table, payload){
+  try{
+    return ck(await sb.from(table).insert(payload));
+  }catch(e){
+    const msg = String(e?.message || e);
+    if(GENERATED_TOTAL_ERR.test(msg) && Object.prototype.hasOwnProperty.call(payload, 'total')){
+      return ck(await sb.from(table).insert(withoutTotalField(payload)));
+    }
+    throw e;
+  }
+}
+
+const PRODUK_KATALOG = [
+  { nama: 'Rambak Stik A', harga_jual: 3500 },
+  { nama: 'Rambak Stik B', harga_jual: 7000 }
+];
+let produkColIsActive;
 
 /* ===== STATE ===== */
 let sb = null;
 let dbReady = false;
-let master = {pasar:[], produk:[], kategori:[]};
-let modal = 0, settingId = null;
+let master = {pasar:[], produk:[], kategori:[], bakul:[]};
+/** Nama pasar (lowercase) → daftar nama bakul jika tb_bakul kosong/gagal */
+const BAKUL_FALLBACK_BY_PASAR = {
+  'pasar nusukan': ['Endang', 'Maryati', 'Sutrisno'],
+  'pasar gemblegan': ['Wagino', 'Tuminah'],
+  'pasar jongke': ['Joko', 'Suminah'],
+  'pasar kleco': ['Heri', 'Wati']
+};
+const pasarKey = n => String(n || '').trim().toLowerCase();
+let modal = null, settingId = null;
 let penjualan = [], belanja = [];
 const DEFAULT_URL = 'https://ltlgqlirvgkjdderrmxw.supabase.co';
 const DEFAULT_KEY = 'sb_publishable_2VxOyAo_WxFbrt3evayZCQ_U0YMLIBm';
-const CFG = { url: localStorage.getItem('rk_sb_url')||DEFAULT_URL, key: localStorage.getItem('rk_sb_key')||DEFAULT_KEY };
+
+function metaCfg(name){
+  const el = document.querySelector(`meta[name="${name}"]`);
+  return el?.getAttribute('content')?.trim() || '';
+}
+/** Pastikan URL lengkap: https://<project-ref>.supabase.co */
+function normalizeSupabaseUrl(raw){
+  let u = String(raw || '').trim().replace(/\s+/g, '');
+  if(!u) return '';
+  if(!/^https?:\/\//i.test(u)){
+    u = /^[a-z0-9-]+$/i.test(u) ? `https://${u}.supabase.co` : `https://${u}`;
+  }
+  u = u.replace(/\/+$/,'');
+  if(/\.supabase$/i.test(u)) u += '.co';
+  const host = u.replace(/^https?:\/\//i,'').split('/')[0];
+  const refMatch = host.match(/^([a-z0-9-]+)(?:\.supabase\.co)?$/i);
+  if(refMatch && !host.includes('.supabase.co')){
+    u = `https://${refMatch[1]}.supabase.co`;
+  }
+  return u;
+}
+function resolveSupabaseConfig(){
+  const env = (typeof window !== 'undefined' && window.RAMBAKKU_CONFIG) || {};
+  const fromEnvUrl = env.SUPABASE_URL || env.VITE_SUPABASE_URL || '';
+  const fromEnvKey = env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY || '';
+  const bakedUrl = metaCfg('rk-supabase-url') || DEFAULT_URL;
+  const bakedKey = metaCfg('rk-supabase-key') || DEFAULT_KEY;
+  return {
+    url: normalizeSupabaseUrl(localStorage.getItem('rk_sb_url') || fromEnvUrl || bakedUrl),
+    key: (localStorage.getItem('rk_sb_key') || fromEnvKey || bakedKey).trim()
+  };
+}
+const CFG = resolveSupabaseConfig();
+const hasBakedConfig = () => !!(CFG.url && CFG.key);
 
 function resetData(){
-  master = {pasar:[], produk:[], kategori:[]};
-  modal = 0; settingId = null;
+  master = {pasar:[], produk:[], kategori:[], bakul:[]};
+  settingId = null;
   penjualan = []; belanja = [];
 }
 function setDbReady(ready){
@@ -361,6 +436,78 @@ function notice(id, msg, tipe){
 }
 
 /* ===== LOAD DARI SUPABASE ===== */
+function hargaJualFromRow(r){
+  return Number(r?.harga_jual ?? r?.harga ?? 0);
+}
+function isProdukAktif(r){
+  if(r == null) return true;
+  if(!('is_active' in r)) return true;
+  const v = r.is_active;
+  return v === true || v === 1 || v === '1' || String(v).toLowerCase() === 'true';
+}
+function detectProdukIsActiveColumn(rows){
+  if(!rows?.length){ if(produkColIsActive === undefined) produkColIsActive = false; return; }
+  produkColIsActive = rows.some(r => r && Object.prototype.hasOwnProperty.call(r, 'is_active'));
+}
+function mapProdukRow(r){
+  return {
+    id: r.id,
+    nama: r.nama ?? r.nama_produk ?? '',
+    harga_jual: hargaJualFromRow(r),
+    is_active: isProdukAktif(r)
+  };
+}
+function produkWritePayload(cat, opts = {}){
+  const p = { nama: cat.nama, harga_jual: cat.harga_jual };
+  if(produkColIsActive) p.is_active = opts.is_active !== false;
+  return p;
+}
+function sortProdukKatalog(list){
+  const order = n => {
+    const i = PRODUK_KATALOG.findIndex(p => p.nama === n);
+    return i < 0 ? 99 : i;
+  };
+  return [...list].sort((a, b) => order(a.nama) - order(b.nama));
+}
+function produkUntukJual(){
+  return PRODUK_KATALOG.map(cat => {
+    const row = master.produk.find(p => p.nama === cat.nama);
+    if(row && row.is_active === false) return null;
+    if(row) return { ...row, harga_jual: Number(row.harga_jual) || cat.harga_jual };
+    return { id: cat.nama, nama: cat.nama, harga_jual: cat.harga_jual, is_active: true, _localOnly: true };
+  }).filter(Boolean);
+}
+async function ensureProdukKatalog(){
+  const rows = ck(await sb.from('tb_produk').select('*'));
+  detectProdukIsActiveColumn(rows);
+  let list = rows.map(mapProdukRow);
+  for(const cat of PRODUK_KATALOG){
+    const found = list.find(p => p.nama === cat.nama);
+    const patch = produkWritePayload(cat, { is_active: true });
+    if(found){
+      const needPrice = Number(found.harga_jual) !== cat.harga_jual;
+      const needActive = produkColIsActive && found.is_active === false;
+      if(needPrice || needActive){
+        ck(await sb.from('tb_produk').update(patch).eq('id', found.id));
+        found.harga_jual = cat.harga_jual;
+        if(produkColIsActive) found.is_active = true;
+      }
+    }else{
+      const ins = ck(await sb.from('tb_produk').insert(patch).select('*'));
+      const row = Array.isArray(ins) ? ins[0] : ins;
+      list.push(mapProdukRow(row));
+    }
+  }
+  master.produk = sortProdukKatalog(list.filter(p => PRODUK_KATALOG.some(c => c.nama === p.nama)));
+}
+async function sinkronProdukKatalog(){
+  if(!dbReady){ alert('Database belum terhubung.'); return; }
+  try{
+    await ensureProdukKatalog();
+    renderMaster();
+    alert('Produk Rambak Stik A & B sudah sinkron.');
+  }catch(e){ alert('Gagal sinkron: '+e.message); }
+}
 async function loadMaster(){
   const res = await Promise.all([
     sb.from('tb_pasar').select('*').order('id'),
@@ -370,10 +517,114 @@ async function loadMaster(){
   ]);
   const [pa, pr, ka, se] = res.map(ck);
   master.pasar = pa.map(r=>({id:r.id, nama:r.nama??r.nama_pasar??'', tipe:r.tipe||inferTipe(r.nama??r.nama_pasar??'')}));
-  master.produk = pr.map(r=>({id:r.id, nama:r.nama??r.nama_produk??'', harga:Number(r.harga??r.harga_jual??0)}));
+  detectProdukIsActiveColumn(pr);
+  master.produk = sortProdukKatalog(pr.map(mapProdukRow));
   master.kategori = ka.map(r=>({id:r.id, nama:r.nama??r.nama_kategori??''}));
   settingId = se[0]?.id ?? null;
-  modal = Number(se[0]?.modal_awal ?? 0);
+  if(se[0] != null) modal = Number(se[0].modal_awal);
+  else if(modal == null) modal = 0;
+  await ensureProdukKatalog();
+  await loadBakul();
+}
+async function loadBakul(){
+  master.bakul = [];
+  if(!sb) return;
+  try{
+    const rows = ck(await sb.from('tb_bakul').select('*').eq('is_active', true).order('nama'));
+    master.bakul = rows.map(r => ({
+      id: r.id,
+      pasar_id: r.pasar_id,
+      pasar_nama: r.pasar_nama ?? '',
+      nama: r.nama ?? r.nama_bakul ?? '',
+      is_active: r.is_active !== false
+    }));
+  }catch(_e){
+    try{
+      const rows = ck(await sb.from('tb_bakul').select('*').order('nama'));
+      master.bakul = rows.filter(r => r.is_active !== false).map(r => ({
+        id: r.id, pasar_id: r.pasar_id, pasar_nama: r.pasar_nama ?? '',
+        nama: r.nama ?? r.nama_bakul ?? '', is_active: true
+      }));
+    }catch(__e){ master.bakul = []; }
+  }
+}
+function bakulDbForPasar(pasarId, pasarNama){
+  const idStr = pasarId != null ? String(pasarId) : '';
+  return master.bakul.filter(b => {
+    if(idStr && b.pasar_id != null && String(b.pasar_id) === idStr) return true;
+    if(pasarNama && b.pasar_nama && pasarKey(b.pasar_nama) === pasarKey(pasarNama)) return true;
+    return false;
+  });
+}
+function fallbackNamaBakul(pasarNama){
+  const key = pasarKey(pasarNama);
+  return BAKUL_FALLBACK_BY_PASAR[key] || [];
+}
+function pasarTanpaBakul(pasarId, pasarNama){
+  const key = pasarKey(pasarNama);
+  if(key.includes('gentan')) return true;
+  const db = bakulDbForPasar(pasarId, pasarNama);
+  const useDb = master.bakul.length > 0;
+  const list = useDb ? db : fallbackNamaBakul(pasarNama);
+  if(!list.length) return true;
+  return false;
+}
+function bakulChoicesForPasar(pasarId, pasarNama){
+  if(pasarTanpaBakul(pasarId, pasarNama)) return [];
+  const db = bakulDbForPasar(pasarId, pasarNama);
+  if(master.bakul.length > 0){
+    return db.map(b => ({ id: b.id, nama: b.nama, _fallback: false }));
+  }
+  return fallbackNamaBakul(pasarNama).map(nama => ({ id: null, nama, _fallback: true }));
+}
+function refreshBakulSelect(resetSelection = true){
+  const wrap = $('j-bakul-wrap');
+  const sel = $('j-bakul');
+  const hint = $('j-bakul-hint');
+  if(!wrap || !sel) return;
+  const pasarSel = $('j-tujuan');
+  const pasarId = pasarSel?.value;
+  const pasarNama = pasarSel?.selectedOptions[0]?.text || '';
+  if(!pasarId || pasarTanpaBakul(pasarId, pasarNama)){
+    wrap.style.display = 'none';
+    sel.disabled = true;
+    sel.innerHTML = '';
+    if(hint){ hint.style.display = 'none'; hint.textContent = ''; }
+    return;
+  }
+  const choices = bakulChoicesForPasar(pasarId, pasarNama);
+  wrap.style.display = 'block';
+  sel.disabled = false;
+  sel.innerHTML = '<option value="">— Pilih bakul —</option>' + choices.map((b, i) => {
+    const val = b._fallback ? `fb:${i}` : String(b.id);
+    return `<option value="${esc(val)}" data-fallback="${b._fallback ? '1' : '0'}">${esc(b.nama)}</option>`;
+  }).join('');
+  if(resetSelection) sel.value = '';
+  if(hint){
+    hint.style.display = master.bakul.length ? 'none' : 'block';
+    hint.textContent = master.bakul.length ? '' : 'Daftar bakul bawaan (database tb_bakul kosong).';
+  }
+}
+function readBakulDariForm(){
+  const pasarSel = $('j-tujuan');
+  const pasarNama = pasarSel?.selectedOptions[0]?.text || '';
+  const pasarId = pasarSel.value;
+  if(pasarTanpaBakul(pasarId, pasarNama)) return { bakul_id: null, bakul_nama: null };
+  const sel = $('j-bakul');
+  if(!sel || sel.disabled || !sel.value) return { bakul_id: null, bakul_nama: null };
+  const opt = sel.selectedOptions[0];
+  const isFb = opt?.dataset.fallback === '1';
+  const choices = bakulChoicesForPasar(pasarId, pasarNama);
+  const idx = isFb ? parseInt(sel.value.replace(/^fb:/, ''), 10) : -1;
+  const chosen = isFb && !isNaN(idx) ? choices[idx] : choices.find(c => String(c.id) === sel.value);
+  return {
+    bakul_id: chosen && !chosen._fallback ? numOrText(chosen.id) : null,
+    bakul_nama: opt?.text || chosen?.nama || null
+  };
+}
+function fmtTujuanJual(p){
+  const bakul = p.bakul_nama ? `<br><span style="font-size:11px;color:var(--muted)">Bakul: ${esc(p.bakul_nama)}</span>` : '';
+  return `${esc(p.pasar_nama)}${bakul}`;
 }
 async function reloadTx(){
   const res = await Promise.all([
@@ -395,7 +646,11 @@ setDbReady(false);
 function gotoPage(id){
   if(!dbReady && id!=='setting'){
     id = 'setting';
-    notice('set-notice','Hubungkan Supabase dulu (Simpan & Hubungkan). Menu lain terkunci sampai berhasil.','err');
+    if(hasBakedConfig()){
+      notice('set-notice','Koneksi database gagal. Periksa RLS/tabel Supabase atau tekan Simpan & Hubungkan untuk coba lagi.','err');
+    }else{
+      notice('set-notice','Isi SUPABASE_URL dan SUPABASE_ANON_KEY lalu tekan Simpan & Hubungkan.','err');
+    }
   }
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
@@ -413,13 +668,25 @@ function gotoPage(id){
 /* ===== SETTING ===== */
 function renderSetting(){
   $('set-url').value = CFG.url; $('set-key').value = CFG.key;
-  $('set-modal').value = modal;
+  $('set-modal').value = modal ?? '';
+  const st = $('set-status');
+  if(st){
+    if(dbReady) st.textContent = 'Status: terhubung ke Supabase';
+    else if(hasBakedConfig()) st.textContent = 'Status: menunggu koneksi (config bawaan sudah ada)';
+    else st.textContent = 'Status: belum dikonfigurasi';
+    st.style.color = dbReady ? 'var(--green)' : 'var(--muted)';
+  }
 }
 async function simpanKoneksi(){
-  const url = $('set-url').value.trim(), key = $('set-key').value.trim();
+  const url = normalizeSupabaseUrl($('set-url').value), key = $('set-key').value.trim();
   if(!url || !key){ notice('set-notice','URL dan Anon Key wajib diisi.','err'); return; }
+  if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url)){
+    notice('set-notice','Format URL harus https://<project-ref>.supabase.co','err');
+    return;
+  }
   localStorage.setItem('rk_sb_url', url); localStorage.setItem('rk_sb_key', key);
   CFG.url = url; CFG.key = key;
+  $('set-url').value = url;
   const btn = $('btn-koneksi');
   if(btn) btn.disabled = true;
   try{
@@ -444,13 +711,21 @@ async function simpanModal(){
 
 /* ===== ISI SELECT & HITUNG ===== */
 function refreshSelects(){
-  $('j-tujuan').innerHTML = master.pasar.map(p=>`<option value="${esc(p.id)}">${esc(p.nama)}</option>`).join('');
-  $('j-jenis').innerHTML = master.produk.map(p=>`<option value="${esc(p.id)}" data-harga="${p.harga}">${esc(p.nama)}</option>`).join('');
+  $('j-tujuan').innerHTML = master.pasar.length
+    ? master.pasar.map(p=>`<option value="${esc(p.id)}">${esc(p.nama)}</option>`).join('')
+    : '<option value="">— Tambah pasar di menu Data —</option>';
+  $('j-jenis').innerHTML = produkUntukJual().map(p=>`<option value="${esc(p.id)}" data-harga-jual="${p.harga_jual}">${esc(p.nama)}</option>`).join('');
   $('b-kategori').innerHTML = master.kategori.map(k=>`<option value="${esc(k.id)}">${esc(k.nama)}</option>`).join('');
 }
-$('j-jenis').addEventListener('change', e=>{
-  $('j-harga').value = e.target.selectedOptions[0]?.dataset.harga || 0; hitungTotalJual();
-});
+$('j-tujuan').addEventListener('change', () => refreshBakulSelect(true));
+function applyHargaDariJenis(){
+  const opt = $('j-jenis').selectedOptions[0];
+  const def = PRODUK_KATALOG[0].harga_jual;
+  const fromOpt = opt?.dataset.hargaJual ?? opt?.dataset.harga;
+  if(opt) $('j-harga').value = fromOpt || def;
+  hitungTotalJual();
+}
+$('j-jenis').addEventListener('change', applyHargaDariJenis);
 ['j-jumlah','j-harga'].forEach(id=>$(id).addEventListener('input', hitungTotalJual));
 ['b-jumlah','b-harga'].forEach(id=>$(id).addEventListener('input', hitungTotalBeli));
 function hitungTotalJual(){ $('j-total').value = rp((+$('j-jumlah').value||0)*(+$('j-harga').value||0)); }
@@ -459,9 +734,9 @@ function hitungTotalBeli(){ $('b-total').value = rp((+$('b-jumlah').value||0)*(+
 function renderJualPage(){
   $('j-tanggal').value = todayStr();
   refreshSelects();
-  const opt = $('j-jenis').selectedOptions[0];
-  if(opt) $('j-harga').value = opt.dataset.harga || 0;
-  hitungTotalJual(); renderListJual();
+  refreshBakulSelect(true);
+  applyHargaDariJenis();
+  renderListJual();
 }
 function renderBeliPage(){
   $('b-tanggal').value = todayStr();
@@ -475,14 +750,17 @@ async function simpanJual(){
   if(jumlah<=0){ alert('Jumlah terjual harus diisi.'); return; }
   const bayar = $('j-bayar').value;
   const pasarSel = $('j-tujuan'), jenisSel = $('j-jenis');
+  const bakul = readBakulDariForm();
   const btn = $('btn-jual'); btn.disabled = true;
   try{
-    ck(await sb.from('tb_penjualan').insert({
+    await insertTransaksi('tb_penjualan', withoutTotalField({
       tanggal: $('j-tanggal').value||todayStr(),
       pasar_id: numOrText(pasarSel.value),
       pasar_nama: pasarSel.selectedOptions[0]?.text || '',
+      bakul_id: bakul.bakul_id,
+      bakul_nama: bakul.bakul_nama,
       produk_nama: jenisSel.selectedOptions[0]?.text || '',
-      jumlah, satuan: 'Bungkus', harga_jual: harga, total: jumlah*harga,
+      jumlah, satuan: 'Bungkus', harga_jual: harga,
       cara_bayar: bayar,
       status_bayar: bayar==='Bon' ? 'Belum Lunas' : 'Lunas',
       keterangan: $('j-ket').value
@@ -500,12 +778,12 @@ async function simpanBeli(){
   const katSel = $('b-kategori');
   const btn = $('btn-beli'); btn.disabled = true;
   try{
-    ck(await sb.from('tb_belanja').insert({
+    await insertTransaksi('tb_belanja', withoutTotalField({
       tanggal: $('b-tanggal').value||todayStr(),
       kategori_id: numOrText(katSel.value),
       kategori_nama: katSel.selectedOptions[0]?.text || '',
       nama_barang: $('b-nama').value,
-      jumlah, satuan: $('b-satuan').value, harga_satuan: harga, total: jumlah*harga,
+      jumlah, satuan: $('b-satuan').value, harga_satuan: harga,
       dibayar_dari: $('b-sumber').value,
       keterangan: $('b-ket').value
     }));
@@ -527,7 +805,7 @@ async function hapusBeli(id){
 }
 function renderListJual(){
   const rows = [...penjualan].sort((a,b)=>tgl(b.tanggal).localeCompare(tgl(a.tanggal))).map(p=>`
-    <tr><td>${tgl(p.tanggal).slice(5)}</td><td>${esc(p.pasar_nama)}<span class="pill ${String(p.cara_bayar).toLowerCase()}">${esc(p.cara_bayar)}</span></td>
+    <tr><td>${tgl(p.tanggal).slice(5)}</td><td>${fmtTujuanJual(p)}<span class="pill ${String(p.cara_bayar).toLowerCase()}">${esc(p.cara_bayar)}</span></td>
     <td>${p.jumlah}</td><td>${rp(p.total)}</td>
     <td><button class="btn danger small" onclick="hapusJual(${JSON.stringify(p.id)})">x</button></td></tr>`).join('');
   $('j-list').innerHTML = rows || '<tr><td colspan=5>Belum ada data.</td></tr>';
@@ -544,7 +822,7 @@ function renderListBeli(){
 const isKasMasuk = p => ['Cash','Transfer'].includes(p.cara_bayar) && p.status_bayar==='Lunas';
 const isBonBelumLunas = p => p.cara_bayar==='Bon' && p.status_bayar!=='Lunas';
 function hitungSisaKas(){
-  return modal + sum(penjualan.filter(isKasMasuk), p=>p.total) - sum(belanja, b=>b.total);
+  return Number(modal ?? 0) + sum(penjualan.filter(isKasMasuk), p=>p.total) - sum(belanja, b=>b.total);
 }
 function totalJualTgl(t){ return sum(penjualan.filter(p=>tgl(p.tanggal)===t), p=>p.total); }
 function totalBeliTgl(t){ return sum(belanja.filter(p=>tgl(p.tanggal)===t), p=>p.total); }
@@ -574,7 +852,7 @@ function renderDashboard(){
   });
 
   $('d-listJual').innerHTML = [...penjualan].sort((a,b)=>tgl(b.tanggal).localeCompare(tgl(a.tanggal))).slice(0,5)
-    .map(p=>`<tr><td>${tgl(p.tanggal).slice(5)}</td><td>${esc(p.pasar_nama)}</td><td>${rp(p.total)}</td></tr>`).join('') || '<tr><td>Belum ada data.</td></tr>';
+    .map(p=>`<tr><td>${tgl(p.tanggal).slice(5)}</td><td>${fmtTujuanJual(p)}</td><td>${rp(p.total)}</td></tr>`).join('') || '<tr><td>Belum ada data.</td></tr>';
   $('d-listBeli').innerHTML = [...belanja].sort((a,b)=>tgl(b.tanggal).localeCompare(tgl(a.tanggal))).slice(0,5)
     .map(p=>`<tr><td>${tgl(p.tanggal).slice(5)}</td><td>${esc(p.nama_barang)}</td><td>${rp(p.total)}</td></tr>`).join('') || '<tr><td>Belum ada data.</td></tr>';
 }
@@ -628,12 +906,13 @@ function renderLaporan(){
 }
 
 function renderKas(){
-  $('k-modal').textContent = rp(modal);
+  const modalKas = Number(modal ?? 0);
+  $('k-modal').textContent = rp(modalKas);
   let entri = [];
   penjualan.filter(isKasMasuk).forEach(p=>entri.push({tgl:tgl(p.tanggal), ket:'Jual - '+p.pasar_nama, masuk:Number(p.total), keluar:0}));
   belanja.forEach(b=>entri.push({tgl:tgl(b.tanggal), ket:'Beli - '+b.kategori_nama+' ('+b.nama_barang+')', masuk:0, keluar:Number(b.total)}));
   entri.sort((a,b)=>a.tgl.localeCompare(b.tgl));
-  let saldo = modal;
+  let saldo = modalKas;
   $('k-list').innerHTML = entri.map(e=>{
     saldo += e.masuk - e.keluar;
     return `<tr><td>${e.tgl.slice(5)}</td><td>${esc(e.ket)}</td><td>${e.masuk?rp(e.masuk):'-'}</td><td>${e.keluar?rp(e.keluar):'-'}</td><td>${rp(saldo)}</td></tr>`;
@@ -659,9 +938,8 @@ async function renderMaster(){
   $('m-pasarList').innerHTML = master.pasar.map(p=>`
     <div class="master-item"><span>${esc(p.nama)} <span class="tag">${p.tipe}</span></span>
     <button class="btn danger small" onclick="hapusMaster('tb_pasar',${JSON.stringify(p.id)})">Hapus</button></div>`).join('');
-  $('m-jenisList').innerHTML = master.produk.map(j=>`
-    <div class="master-item"><span>${esc(j.nama)} - ${rp(j.harga)}</span>
-    <button class="btn danger small" onclick="hapusMaster('tb_produk',${JSON.stringify(j.id)})">Hapus</button></div>`).join('');
+  $('m-jenisList').innerHTML = produkUntukJual().map(j=>`
+    <div class="master-item"><span>${esc(j.nama)} — ${rp(j.harga_jual)} / bungkus${j.is_active === false ? ' (nonaktif)' : ''}</span></div>`).join('');
   $('m-kategoriList').innerHTML = master.kategori.map(k=>`
     <div class="master-item"><span>${esc(k.nama)}</span>
     <button class="btn danger small" onclick="hapusMaster('tb_kategori_belanja',${JSON.stringify(k.id)})">Hapus</button></div>`).join('');
@@ -676,13 +954,6 @@ async function tambahPasar(){
   try{ ck(await sb.from('tb_pasar').insert({nama, tipe:$('m-pasarTipe').value})); $('m-pasarNama').value=''; await loadMaster(); renderMaster(); }
   catch(e){ alert('Gagal tambah: '+e.message); }
 }
-async function tambahJenis(){
-  const nama = $('m-jenisNama').value.trim(); if(!nama) return;
-  try{
-    ck(await sb.from('tb_produk').insert({nama, harga:+$('m-jenisHarga').value||0}));
-    $('m-jenisNama').value=''; $('m-jenisHarga').value=''; await loadMaster(); renderMaster();
-  }catch(e){ alert('Gagal tambah: '+e.message); }
-}
 async function tambahKategori(){
   const nama = $('m-kategoriNama').value.trim(); if(!nama) return;
   try{ ck(await sb.from('tb_kategori_belanja').insert({nama})); $('m-kategoriNama').value=''; await loadMaster(); renderMaster(); }
@@ -691,15 +962,20 @@ async function tambahKategori(){
 
 /* ===== START ===== */
 (async function boot(){
+  Object.assign(CFG, resolveSupabaseConfig());
   try{
-    if(await tryConnectAndLoad()) gotoPage('dashboard');
-    else{
-      gotoPage('setting');
-      notice('set-notice','Isi SUPABASE_URL dan SUPABASE_ANON_KEY lalu tekan Simpan & Hubungkan.','');
+    if(await tryConnectAndLoad()){
+      gotoPage('dashboard');
+      return;
     }
+    gotoPage('setting');
+    if(!hasBakedConfig()) notice('set-notice','Isi SUPABASE_URL dan SUPABASE_ANON_KEY lalu tekan Simpan & Hubungkan.','');
   }catch(e){
     gotoPage('setting');
-    notice('set-notice','Gagal terhubung: '+e.message+'. Jalankan supabase/schema.sql di SQL Editor jika tabel/RLS belum ada.','err');
+    const hint = hasBakedConfig()
+      ? ('Gagal memuat data: '+e.message+'. Pastikan supabase/schema.sql sudah dijalankan.')
+      : ('Gagal terhubung: '+e.message);
+    notice('set-notice', hint, 'err');
   }
 })();
 </script>
