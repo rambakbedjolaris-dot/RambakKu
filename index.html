@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>RambakKu - Laporan Harian Rambak</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="claude:search" content="RambakKu adalah aplikasi pencatatan usaha kecil rambak bawang: input penjualan harian ke pasar/catering/rumah, input belanja bahan, dashboard laba-rugi harian, laporan laba rugi per periode, arus kas dan piutang bon, serta data master pasar/jenis rambak/kategori belanja, tersimpan di Supabase.">
+<style>
+  :root{
+    --bg:#f4f6f8; --card:#ffffff; --text:#1f2937; --muted:#6b7280; --border:#e5e7eb;
+    --green:#16a34a; --greenBg:#dcfce7; --red:#dc2626; --redBg:#fee2e2;
+    --primary:#0f766e; --primaryDark:#0b5a53;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#111827; --card:#1f2937; --text:#f3f4f6; --muted:#9ca3af; --border:#374151;
+      --greenBg:#064e3b; --redBg:#7f1d1d; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#111827; --card:#1f2937; --text:#f3f4f6; --muted:#9ca3af; --border:#374151;
+    --greenBg:#064e3b; --redBg:#7f1d1d; color-scheme: dark;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0; background:var(--bg); color:var(--text); font-family:Arial,Helvetica,sans-serif;
+    padding-top:env(safe-area-inset-top,0); padding-bottom:env(safe-area-inset-bottom,0);
+  }
+  header{
+    background:var(--primary); color:#fff; padding:14px 16px; text-align:center;
+    padding-top:calc(14px + env(safe-area-inset-top,0));
+  }
+  header h1{margin:0;font-size:19px;}
+  header p{margin:2px 0 0;font-size:12px;opacity:.9;}
+  nav{
+    display:flex; overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none;
+    background:var(--card); border-bottom:1px solid var(--border); position:sticky; top:0; z-index:5;
+    -webkit-overflow-scrolling:touch;
+  }
+  nav::-webkit-scrollbar{display:none;}
+  nav button{
+    flex:0 0 auto; min-width:4.6rem; border:none; background:none; color:var(--muted);
+    padding:12px 10px; min-height:52px;
+    font-size:12px; font-weight:bold; cursor:pointer; border-bottom:3px solid transparent;
+    line-height:1.25; touch-action:manipulation;
+  }
+  nav button.active{color:var(--primary); border-color:var(--primary);}
+  nav button:disabled{opacity:.42; cursor:not-allowed;}
+  nav button.nav-locked:not(.active){opacity:.5;}
+  #conn-banner{
+    display:none; text-align:center; font-size:13px; font-weight:bold; padding:10px 14px;
+    background:#fef3c7; color:#92400e; border-bottom:1px solid #fcd34d;
+  }
+  body.db-offline #conn-banner{display:block;}
+  main{padding:16px; max-width:640px; margin:0 auto; padding-bottom:calc(48px + env(safe-area-inset-bottom,0));}
+  .page{display:none;}
+  .page.active{display:block;}
+  .card{background:var(--card); border:1px solid var(--border); border-radius:14px; padding:16px; margin-bottom:14px;}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .kpi{border-radius:14px; padding:14px; text-align:center;}
+  .kpi .lbl{font-size:12px; color:var(--muted); margin-bottom:4px;}
+  .kpi .val{font-size:22px; font-weight:bold; line-height:1.2; word-break:break-word;}
+  .untung{background:var(--greenBg); color:var(--green);}
+  .rugi{background:var(--redBg); color:var(--red);}
+  .netral{background:var(--bg);}
+  label{display:block; font-weight:bold; font-size:13px; margin:10px 0 4px;}
+  input,select,textarea{
+    width:100%; padding:11px; border:1px solid var(--border); border-radius:8px; font-size:16px;
+    background:var(--card); color:var(--text);
+  }
+  textarea{resize:vertical;}
+  .btn{
+    display:block; width:100%; padding:13px; border:none; border-radius:10px; font-size:16px;
+    font-weight:bold; cursor:pointer; margin-top:14px; background:var(--primary); color:#fff;
+  }
+  .btn:active{background:var(--primaryDark);}
+  .btn:disabled{opacity:.5;}
+  .btn.secondary{background:var(--bg); color:var(--text); border:1px solid var(--border);}
+  .btn.small{padding:7px 10px; font-size:13px; margin-top:0; width:auto; display:inline-block;}
+  .btn.danger{background:var(--red);}
+  .tbl-wrap{overflow-x:auto; -webkit-overflow-scrolling:touch; margin:0 -4px; padding:0 4px;}
+  table{width:100%; border-collapse:collapse; font-size:14px; margin-top:8px; min-width:280px;}
+  th,td{padding:10px 8px; border-bottom:1px solid var(--border); text-align:left; vertical-align:top;}
+  th{color:var(--muted); font-size:12px; white-space:nowrap;}
+  td .btn.small{margin:2px 0;}
+  .tag{font-size:11px; padding:2px 7px; border-radius:20px; background:var(--bg); color:var(--muted);}
+  .bar-wrap{display:flex; align-items:flex-end; gap:6px; height:120px; margin-top:10px;}
+  .bar-col{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%;}
+  .bar{width:100%; border-radius:4px 4px 0 0;}
+  .bar.jual{background:var(--green);}
+  .bar.beli{background:var(--red);}
+  .bar-lbl{font-size:10px; color:var(--muted); margin-top:4px;}
+  .legend{display:flex; gap:14px; font-size:12px; margin-top:6px;}
+  .legend span{display:flex; align-items:center; gap:5px;}
+  .dot{width:10px; height:10px; border-radius:3px; display:inline-block;}
+  h3{margin:0 0 10px; font-size:16px;}
+  h4{margin:14px 0 6px; font-size:13px; color:var(--muted);}
+  .master-item{display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--border);}
+  .pill{display:inline-block; font-size:11px; padding:1px 8px; border-radius:20px; margin-left:6px;}
+  .pill.cash{background:var(--greenBg); color:var(--green);}
+  .pill.transfer{background:#dbeafe; color:#1d4ed8;}
+  .pill.bon{background:#fef3c7; color:#b45309;}
+  .notice{font-size:13px; padding:10px; border-radius:8px; background:var(--bg); margin-top:10px; display:none;}
+  .notice.show{display:block;}
+  .notice.err{background:var(--redBg); color:var(--red);}
+  .notice.ok{background:var(--greenBg); color:var(--green);}
+  @media (max-width:420px){
+    header h1{font-size:20px;}
+    header p{font-size:13px;}
+    nav button{min-width:4.25rem; font-size:11px; padding:12px 8px;}
+    .grid2{grid-template-columns:1fr; gap:12px;}
+    .kpi .val{font-size:24px;}
+    .kpi .lbl{font-size:13px;}
+    .card{padding:16px; border-radius:16px;}
+    .btn{padding:15px 14px; font-size:17px; min-height:50px;}
+    input,select,textarea{padding:13px 12px;}
+    label{font-size:14px;}
+    h3{font-size:17px;}
+    .bar-wrap{height:110px;}
+    .bar-lbl{font-size:11px;}
+  }
+  @media print{
+    nav,.no-print,#conn-banner{display:none !important;}
+    body{background:#fff;}
+    main{max-width:100%;}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🧆 RambakKu</h1>
+  <p>Laporan Harian - Rambak Bedjo Laris</p>
+</header>
+<nav id="nav"></nav>
+<p id="conn-banner" role="status">Database belum terhubung — buka menu Setting dan tekan Simpan &amp; Hubungkan.</p>
+<main>
+
+  <!-- SETTING -->
+  <section class="page" id="page-setting">
+    <div class="card">
+      <h3>Koneksi Database (Supabase)</h3>
+      <p style="font-size:13px;color:var(--muted);margin-top:0">Isi sekali saja. Data disimpan di browser HP/komputer ini.</p>
+      <label>SUPABASE_URL</label>
+      <input type="text" id="set-url" placeholder="https://xxxx.supabase.co">
+      <label>SUPABASE_ANON_KEY</label>
+      <input type="password" id="set-key" placeholder="Kunci anon/publishable">
+      <button class="btn" id="btn-koneksi" onclick="simpanKoneksi()">Simpan & Hubungkan</button>
+      <div class="notice" id="set-notice"></div>
+    </div>
+    <div class="card">
+      <h3>Modal Awal Kas</h3>
+      <label>Modal Awal (Rp)</label>
+      <input type="number" id="set-modal" min="0">
+      <button class="btn secondary" onclick="simpanModal()">Simpan Modal Awal</button>
+    </div>
+  </section>
+
+  <!-- DASHBOARD -->
+  <section class="page" id="page-dashboard">
+    <div class="grid2">
+      <div class="kpi netral"><div class="lbl">Penjualan Hari Ini</div><div class="val" id="d-jual">Rp 0</div></div>
+      <div class="kpi netral"><div class="lbl">Belanja Hari Ini</div><div class="val" id="d-beli">Rp 0</div></div>
+    </div>
+    <div class="grid2" style="margin-top:10px;">
+      <div class="kpi" id="d-labaBox"><div class="lbl">Laba/Rugi Hari Ini</div><div class="val" id="d-laba">Rp 0</div></div>
+      <div class="kpi netral"><div class="lbl">Sisa Kas Sekarang</div><div class="val" id="d-kas">Rp 0</div></div>
+    </div>
+
+    <div class="card">
+      <h3>Grafik 7 Hari Terakhir</h3>
+      <div class="bar-wrap" id="d-chart"></div>
+      <div class="legend"><span><i class="dot" style="background:var(--green)"></i>Penjualan</span><span><i class="dot" style="background:var(--red)"></i>Belanja</span></div>
+    </div>
+
+    <div class="card">
+      <h3>5 Penjualan Terakhir</h3>
+      <div class="tbl-wrap"><table><tbody id="d-listJual"></tbody></table></div>
+    </div>
+    <div class="card">
+      <h3>5 Belanja Terakhir</h3>
+      <div class="tbl-wrap"><table><tbody id="d-listBeli"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- PENJUALAN -->
+  <section class="page" id="page-jual">
+    <div class="card">
+      <h3>Input Penjualan</h3>
+      <label>Tanggal</label><input type="date" id="j-tanggal">
+      <label>Tujuan Jual</label><select id="j-tujuan"></select>
+      <label>Jenis Rambak</label><select id="j-jenis"></select>
+      <label>Jumlah Terjual (Bungkus)</label><input type="number" id="j-jumlah" min="0" placeholder="Contoh: 20">
+      <label>Harga Jual per Bungkus (Rp)</label><input type="number" id="j-harga" min="0">
+      <label>Total Penjualan</label><input type="text" id="j-total" disabled>
+      <label>Cara Bayar</label>
+      <select id="j-bayar"><option value="Cash">Cash</option><option value="Transfer">Transfer</option><option value="Bon">Bon (hutang, bayar nanti)</option></select>
+      <label>Keterangan (opsional)</label><textarea id="j-ket" rows="2"></textarea>
+      <button class="btn" id="btn-jual" onclick="simpanJual()">Simpan Penjualan</button>
+    </div>
+    <div class="card">
+      <h3>Riwayat Penjualan</h3>
+      <div class="tbl-wrap"><table><thead><tr><th>Tgl</th><th>Tujuan</th><th>Qty</th><th>Total</th><th></th></tr></thead><tbody id="j-list"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- BELANJA -->
+  <section class="page" id="page-beli">
+    <div class="card">
+      <h3>Input Belanja</h3>
+      <label>Tanggal Belanja</label><input type="date" id="b-tanggal">
+      <label>Kategori Belanja</label><select id="b-kategori"></select>
+      <label>Nama Barang</label><input type="text" id="b-nama" placeholder="Contoh: Kulit sapi mentah">
+      <label>Jumlah</label><input type="number" id="b-jumlah" min="0">
+      <label>Satuan</label><select id="b-satuan"><option>Kg</option><option>Liter</option><option>Pack</option><option>Orang</option><option>Lainnya</option></select>
+      <label>Harga Satuan (Rp)</label><input type="number" id="b-harga" min="0">
+      <label>Total Belanja</label><input type="text" id="b-total" disabled>
+      <label>Dibayar Dari</label><select id="b-sumber"><option value="Kas Tunai">Kas Tunai</option><option value="Transfer">Transfer</option></select>
+      <label>Keterangan (opsional)</label><textarea id="b-ket" rows="2"></textarea>
+      <button class="btn" id="btn-beli" onclick="simpanBeli()">Simpan Belanja</button>
+    </div>
+    <div class="card">
+      <h3>Riwayat Belanja</h3>
+      <div class="tbl-wrap"><table><thead><tr><th>Tgl</th><th>Kategori</th><th>Barang</th><th>Total</th><th></th></tr></thead><tbody id="b-list"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- LAPORAN -->
+  <section class="page" id="page-laporan">
+    <div class="card">
+      <h3>Laporan Laba Rugi</h3>
+      <label>Periode</label>
+      <select id="l-periode" onchange="gantiPeriode()">
+        <option value="harian">Hari Ini</option><option value="mingguan">7 Hari Terakhir</option>
+        <option value="bulanan">Bulan Ini</option><option value="custom">Pilih Tanggal Sendiri</option>
+      </select>
+      <div id="l-customWrap" style="display:none;">
+        <div class="grid2">
+          <div><label>Dari</label><input type="date" id="l-dari"></div>
+          <div><label>Sampai</label><input type="date" id="l-sampai"></div>
+        </div>
+      </div>
+      <button class="btn secondary" onclick="renderLaporan()">Tampilkan</button>
+    </div>
+    <div class="card" id="l-hasil"></div>
+    <button class="btn no-print" onclick="window.print()">🖨️ Print / Simpan PDF</button>
+  </section>
+
+  <!-- KAS -->
+  <section class="page" id="page-kas">
+    <div class="card">
+      <h3>Modal Awal Kas</h3>
+      <div class="kpi netral"><div class="val" id="k-modal">Rp 0</div></div>
+      <p style="font-size:12px;color:var(--muted)">Bisa diubah di menu Setting.</p>
+    </div>
+    <div class="card">
+      <h3>Arus Kas (Keluar Masuk Uang)</h3>
+      <div class="tbl-wrap"><table><thead><tr><th>Tgl</th><th>Keterangan</th><th>Masuk</th><th>Keluar</th><th>Saldo</th></tr></thead><tbody id="k-list"></tbody></table></div>
+    </div>
+    <div class="card">
+      <h3>Bon Belum Lunas</h3>
+      <p style="font-size:12px;color:var(--muted);margin-top:0">Bon tidak dihitung di Sisa Kas.</p>
+      <div class="tbl-wrap"><table><thead><tr><th>Tgl</th><th>Tujuan</th><th>Jumlah</th><th>Lama</th><th></th></tr></thead><tbody id="k-bon"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- MASTER -->
+  <section class="page" id="page-master">
+    <div class="card">
+      <h3>Daftar Pasar / Catering / Rumah</h3>
+      <div id="m-pasarList"></div>
+      <label>Tambah Baru</label>
+      <input type="text" id="m-pasarNama" placeholder="Nama tempat jual">
+      <select id="m-pasarTipe"><option value="pasar">Pasar</option><option value="catering">Catering</option><option value="rumah">Rumah/Eceran</option></select>
+      <button class="btn secondary" onclick="tambahPasar()">Tambah</button>
+    </div>
+    <div class="card">
+      <h3>Jenis Rambak & Harga Jual</h3>
+      <div id="m-jenisList"></div>
+      <label>Tambah Jenis Baru</label>
+      <input type="text" id="m-jenisNama" placeholder="Nama jenis rambak">
+      <input type="number" id="m-jenisHarga" placeholder="Harga jual per bungkus">
+      <button class="btn secondary" onclick="tambahJenis()">Tambah</button>
+    </div>
+    <div class="card">
+      <h3>Kategori Belanja</h3>
+      <div id="m-kategoriList"></div>
+      <label>Tambah Kategori Baru</label>
+      <input type="text" id="m-kategoriNama" placeholder="Nama kategori belanja">
+      <button class="btn secondary" onclick="tambahKategori()">Tambah</button>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
+<script>
+/* ===== HELPER ===== */
+const $ = id => document.getElementById(id);
+const rp = n => 'Rp ' + Math.round(Number(n)||0).toLocaleString('id-ID');
+const localDate = (d=new Date()) => new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+const todayStr = () => localDate();
+const tgl = x => String(x||'').slice(0,10);
+const esc = s => String(s??'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sum = (arr, f) => arr.reduce((s,x)=>s+Number(f(x)||0),0);
+const inferTipe = n => { const s=n.toLowerCase(); if(s.startsWith('catering')) return 'catering'; if(s.includes('rumah')) return 'rumah'; return 'pasar'; };
+const ck = r => { if(r.error) throw r.error; return r.data; };
+const numOrText = v => (v!==''&&!isNaN(+v)) ? +v : v;
+
+/* ===== STATE ===== */
+let sb = null;
+let dbReady = false;
+let master = {pasar:[], produk:[], kategori:[]};
+let modal = 0, settingId = null;
+let penjualan = [], belanja = [];
+const DEFAULT_URL = 'https://ltlgqlirvgkjdderrmxw.supabase.co';
+const DEFAULT_KEY = 'sb_publishable_2VxOyAo_WxFbrt3evayZCQ_U0YMLIBm';
+const CFG = { url: localStorage.getItem('rk_sb_url')||DEFAULT_URL, key: localStorage.getItem('rk_sb_key')||DEFAULT_KEY };
+
+function resetData(){
+  master = {pasar:[], produk:[], kategori:[]};
+  modal = 0; settingId = null;
+  penjualan = []; belanja = [];
+}
+function setDbReady(ready){
+  dbReady = !!ready;
+  document.body.classList.toggle('db-offline', !dbReady);
+  pages.forEach(([pid])=>{
+    const btn = $('nav-'+pid);
+    if(!btn) return;
+    if(pid === 'setting'){ btn.disabled = false; btn.classList.remove('nav-locked'); return; }
+    btn.disabled = !dbReady;
+    btn.classList.toggle('nav-locked', !dbReady);
+  });
+}
+function disconnectDb(){
+  sb = null;
+  resetData();
+  setDbReady(false);
+}
+function connect(){
+  if(!CFG.url || !CFG.key || !window.supabase) return false;
+  sb = window.supabase.createClient(CFG.url, CFG.key);
+  return true;
+}
+async function tryConnectAndLoad(){
+  if(!connect()){ disconnectDb(); return false; }
+  try{
+    await loadAll();
+    setDbReady(true);
+    return true;
+  }catch(e){
+    disconnectDb();
+    throw e;
+  }
+}
+function notice(id, msg, tipe){
+  const el = $(id); el.textContent = msg; el.className = 'notice show ' + (tipe||'');
+}
+
+/* ===== LOAD DARI SUPABASE ===== */
+async function loadMaster(){
+  const res = await Promise.all([
+    sb.from('tb_pasar').select('*').order('id'),
+    sb.from('tb_produk').select('*').order('id'),
+    sb.from('tb_kategori_belanja').select('*').order('id'),
+    sb.from('tb_setting').select('*').order('id').limit(1)
+  ]);
+  const [pa, pr, ka, se] = res.map(ck);
+  master.pasar = pa.map(r=>({id:r.id, nama:r.nama??r.nama_pasar??'', tipe:r.tipe||inferTipe(r.nama??r.nama_pasar??'')}));
+  master.produk = pr.map(r=>({id:r.id, nama:r.nama??r.nama_produk??'', harga:Number(r.harga??r.harga_jual??0)}));
+  master.kategori = ka.map(r=>({id:r.id, nama:r.nama??r.nama_kategori??''}));
+  settingId = se[0]?.id ?? null;
+  modal = Number(se[0]?.modal_awal ?? 0);
+}
+async function reloadTx(){
+  const res = await Promise.all([
+    sb.from('tb_penjualan').select('*').order('tanggal'),
+    sb.from('tb_belanja').select('*').order('tanggal')
+  ]);
+  [penjualan, belanja] = res.map(ck);
+}
+async function loadAll(){ await loadMaster(); await reloadTx(); }
+
+/* ===== NAVIGASI ===== */
+const pages = [['dashboard','🏠 Beranda'],['jual','💰 Jual'],['beli','🛒 Belanja'],['laporan','📊 Laporan'],['kas','🏦 Kas'],['master','⚙️ Data'],['setting','🔧 Setting']];
+pages.forEach(([id,label])=>{
+  const b = document.createElement('button'); b.textContent = label; b.type = 'button';
+  b.onclick = ()=>gotoPage(id); b.id = 'nav-'+id;
+  $('nav').appendChild(b);
+});
+setDbReady(false);
+function gotoPage(id){
+  if(!dbReady && id!=='setting'){
+    id = 'setting';
+    notice('set-notice','Hubungkan Supabase dulu (Simpan & Hubungkan). Menu lain terkunci sampai berhasil.','err');
+  }
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+  $('page-'+id).classList.add('active');
+  $('nav-'+id).classList.add('active');
+  if(id==='setting') renderSetting();
+  if(id==='dashboard') renderDashboard();
+  if(id==='jual') renderJualPage();
+  if(id==='beli') renderBeliPage();
+  if(id==='laporan') renderLaporan();
+  if(id==='kas') renderKas();
+  if(id==='master') renderMaster();
+}
+
+/* ===== SETTING ===== */
+function renderSetting(){
+  $('set-url').value = CFG.url; $('set-key').value = CFG.key;
+  $('set-modal').value = modal;
+}
+async function simpanKoneksi(){
+  const url = $('set-url').value.trim(), key = $('set-key').value.trim();
+  if(!url || !key){ notice('set-notice','URL dan Anon Key wajib diisi.','err'); return; }
+  localStorage.setItem('rk_sb_url', url); localStorage.setItem('rk_sb_key', key);
+  CFG.url = url; CFG.key = key;
+  const btn = $('btn-koneksi');
+  if(btn) btn.disabled = true;
+  try{
+    await tryConnectAndLoad();
+    notice('set-notice','Berhasil terhubung ke Supabase.','ok');
+    gotoPage('dashboard');
+  }catch(e){
+    notice('set-notice','Gagal terhubung: '+e.message,'err');
+  }finally{
+    if(btn) btn.disabled = false;
+  }
+}
+async function simpanModal(){
+  if(!dbReady){ notice('set-notice','Hubungkan Supabase dulu.','err'); return; }
+  const m = Number($('set-modal').value)||0;
+  try{
+    if(settingId){ ck(await sb.from('tb_setting').update({modal_awal:m}).eq('id', settingId)); }
+    else { ck(await sb.from('tb_setting').insert({modal_awal:m})); }
+    await loadMaster(); notice('set-notice','Modal awal tersimpan.','ok');
+  }catch(e){ notice('set-notice','Gagal simpan modal: '+e.message,'err'); }
+}
+
+/* ===== ISI SELECT & HITUNG ===== */
+function refreshSelects(){
+  $('j-tujuan').innerHTML = master.pasar.map(p=>`<option value="${esc(p.id)}">${esc(p.nama)}</option>`).join('');
+  $('j-jenis').innerHTML = master.produk.map(p=>`<option value="${esc(p.id)}" data-harga="${p.harga}">${esc(p.nama)}</option>`).join('');
+  $('b-kategori').innerHTML = master.kategori.map(k=>`<option value="${esc(k.id)}">${esc(k.nama)}</option>`).join('');
+}
+$('j-jenis').addEventListener('change', e=>{
+  $('j-harga').value = e.target.selectedOptions[0]?.dataset.harga || 0; hitungTotalJual();
+});
+['j-jumlah','j-harga'].forEach(id=>$(id).addEventListener('input', hitungTotalJual));
+['b-jumlah','b-harga'].forEach(id=>$(id).addEventListener('input', hitungTotalBeli));
+function hitungTotalJual(){ $('j-total').value = rp((+$('j-jumlah').value||0)*(+$('j-harga').value||0)); }
+function hitungTotalBeli(){ $('b-total').value = rp((+$('b-jumlah').value||0)*(+$('b-harga').value||0)); }
+
+function renderJualPage(){
+  $('j-tanggal').value = todayStr();
+  refreshSelects();
+  const opt = $('j-jenis').selectedOptions[0];
+  if(opt) $('j-harga').value = opt.dataset.harga || 0;
+  hitungTotalJual(); renderListJual();
+}
+function renderBeliPage(){
+  $('b-tanggal').value = todayStr();
+  refreshSelects(); hitungTotalBeli(); renderListBeli();
+}
+
+/* ===== SIMPAN KE TB_PENJUALAN / TB_BELANJA ===== */
+async function simpanJual(){
+  if(!dbReady){ alert('Database belum terhubung. Buka Setting dulu.'); return; }
+  const jumlah = +$('j-jumlah').value||0, harga = +$('j-harga').value||0;
+  if(jumlah<=0){ alert('Jumlah terjual harus diisi.'); return; }
+  const bayar = $('j-bayar').value;
+  const pasarSel = $('j-tujuan'), jenisSel = $('j-jenis');
+  const btn = $('btn-jual'); btn.disabled = true;
+  try{
+    ck(await sb.from('tb_penjualan').insert({
+      tanggal: $('j-tanggal').value||todayStr(),
+      pasar_id: numOrText(pasarSel.value),
+      pasar_nama: pasarSel.selectedOptions[0]?.text || '',
+      produk_nama: jenisSel.selectedOptions[0]?.text || '',
+      jumlah, satuan: 'Bungkus', harga_jual: harga, total: jumlah*harga,
+      cara_bayar: bayar,
+      status_bayar: bayar==='Bon' ? 'Belum Lunas' : 'Lunas',
+      keterangan: $('j-ket').value
+    }));
+    $('j-jumlah').value=''; $('j-ket').value='';
+    await reloadTx(); hitungTotalJual(); renderListJual();
+    alert('Penjualan tersimpan.');
+  }catch(e){ alert('Gagal menyimpan: '+e.message); }
+  finally{ btn.disabled = false; }
+}
+async function simpanBeli(){
+  if(!dbReady){ alert('Database belum terhubung. Buka Setting dulu.'); return; }
+  const jumlah = +$('b-jumlah').value||0, harga = +$('b-harga').value||0;
+  if(!$('b-nama').value || jumlah<=0){ alert('Nama barang dan jumlah harus diisi.'); return; }
+  const katSel = $('b-kategori');
+  const btn = $('btn-beli'); btn.disabled = true;
+  try{
+    ck(await sb.from('tb_belanja').insert({
+      tanggal: $('b-tanggal').value||todayStr(),
+      kategori_id: numOrText(katSel.value),
+      kategori_nama: katSel.selectedOptions[0]?.text || '',
+      nama_barang: $('b-nama').value,
+      jumlah, satuan: $('b-satuan').value, harga_satuan: harga, total: jumlah*harga,
+      dibayar_dari: $('b-sumber').value,
+      keterangan: $('b-ket').value
+    }));
+    $('b-nama').value=''; $('b-jumlah').value=''; $('b-ket').value='';
+    await reloadTx(); hitungTotalBeli(); renderListBeli();
+    alert('Belanja tersimpan.');
+  }catch(e){ alert('Gagal menyimpan: '+e.message); }
+  finally{ btn.disabled = false; }
+}
+async function hapusJual(id){
+  if(!confirm('Hapus data ini?')) return;
+  try{ ck(await sb.from('tb_penjualan').delete().eq('id', id)); await reloadTx(); renderListJual(); renderDashboard(); }
+  catch(e){ alert('Gagal hapus: '+e.message); }
+}
+async function hapusBeli(id){
+  if(!confirm('Hapus data ini?')) return;
+  try{ ck(await sb.from('tb_belanja').delete().eq('id', id)); await reloadTx(); renderListBeli(); renderDashboard(); }
+  catch(e){ alert('Gagal hapus: '+e.message); }
+}
+function renderListJual(){
+  const rows = [...penjualan].sort((a,b)=>tgl(b.tanggal).localeCompare(tgl(a.tanggal))).map(p=>`
+    <tr><td>${tgl(p.tanggal).slice(5)}</td><td>${esc(p.pasar_nama)}<span class="pill ${String(p.cara_bayar).toLowerCase()}">${esc(p.cara_bayar)}</span></td>
+    <td>${p.jumlah}</td><td>${rp(p.total)}</td>
+    <td><button class="btn danger small" onclick="hapusJual(${JSON.stringify(p.id)})">x</button></td></tr>`).join('');
+  $('j-list').innerHTML = rows || '<tr><td colspan=5>Belum ada data.</td></tr>';
+}
+function renderListBeli(){
+  const rows = [...belanja].sort((a,b)=>tgl(b.tanggal).localeCompare(tgl(a.tanggal))).map(p=>`
+    <tr><td>${tgl(p.tanggal).slice(5)}</td><td>${esc(p.kategori_nama)}</td><td>${esc(p.nama_barang)}</td><td>${rp(p.total)}</td>
+    <td><button class="btn danger small" onclick="hapusBeli(${JSON.stringify(p.id)})">x</button></td></tr>`).join('');
+  $('b-list').innerHTML = rows || '<tr><td colspan=5>Belum ada data.</td></tr>';
+}
+
+/* ===== KAS & SISA KAS ===== */
+// Uang masuk kas: penjualan Cash/Transfer yang sudah Lunas. Bon tidak masuk.
+const isKasMasuk = p => ['Cash','Transfer'].includes(p.cara_bayar) && p.status_bayar==='Lunas';
+const isBonBelumLunas = p => p.cara_bayar==='Bon' && p.status_bayar!=='Lunas';
+function hitungSisaKas(){
+  return modal + sum(penjualan.filter(isKasMasuk), p=>p.total) - sum(belanja, b=>b.total);
+}
+function totalJualTgl(t){ return sum(penjualan.filter(p=>tgl(p.tanggal)===t), p=>p.total); }
+function totalBeliTgl(t){ return sum(belanja.filter(p=>tgl(p.tanggal)===t), p=>p.total); }
+
+/* ===== DASHBOARD ===== */
+function renderDashboard(){
+  const t = todayStr();
+  const jual = totalJualTgl(t), beli = totalBeliTgl(t), laba = jual - beli;
+  $('d-jual').textContent = rp(jual);
+  $('d-beli').textContent = rp(beli);
+  $('d-laba').textContent = rp(laba);
+  $('d-labaBox').className = 'kpi ' + (laba>=0?'untung':'rugi');
+  $('d-kas').textContent = rp(hitungSisaKas());
+
+  const chart = $('d-chart'); chart.innerHTML = '';
+  const hari = [];
+  for(let i=6;i>=0;i--){ const d=new Date(); d.setDate(d.getDate()-i); hari.push(localDate(d)); }
+  const maxVal = Math.max(1, ...hari.map(h=>Math.max(totalJualTgl(h), totalBeliTgl(h))));
+  hari.forEach(h=>{
+    const j=totalJualTgl(h), b=totalBeliTgl(h);
+    const col = document.createElement('div'); col.className='bar-col';
+    col.innerHTML = `<div style="display:flex;align-items:flex-end;gap:2px;height:100px;width:100%;">
+      <div class="bar jual" style="height:${Math.max(2,j/maxVal*100)}px"></div>
+      <div class="bar beli" style="height:${Math.max(2,b/maxVal*100)}px"></div>
+    </div><div class="bar-lbl">${h.slice(8,10)}/${h.slice(5,7)}</div>`;
+    chart.appendChild(col);
+  });
+
+  $('d-listJual').innerHTML = [...penjualan].sort((a,b)=>tgl(b.tanggal).localeCompare(tgl(a.tanggal))).slice(0,5)
+    .map(p=>`<tr><td>${tgl(p.tanggal).slice(5)}</td><td>${esc(p.pasar_nama)}</td><td>${rp(p.total)}</td></tr>`).join('') || '<tr><td>Belum ada data.</td></tr>';
+  $('d-listBeli').innerHTML = [...belanja].sort((a,b)=>tgl(b.tanggal).localeCompare(tgl(a.tanggal))).slice(0,5)
+    .map(p=>`<tr><td>${tgl(p.tanggal).slice(5)}</td><td>${esc(p.nama_barang)}</td><td>${rp(p.total)}</td></tr>`).join('') || '<tr><td>Belum ada data.</td></tr>';
+}
+
+/* ===== LAPORAN ===== */
+function gantiPeriode(){ $('l-customWrap').style.display = $('l-periode').value==='custom' ? 'block' : 'none'; }
+function rentangTanggal(){
+  const p = $('l-periode').value; let dari, sampai = todayStr();
+  if(p==='harian') dari = todayStr();
+  else if(p==='mingguan'){ const d=new Date(); d.setDate(d.getDate()-6); dari = localDate(d); }
+  else if(p==='bulanan') dari = todayStr().slice(0,8)+'01';
+  else { dari = $('l-dari').value||todayStr(); sampai = $('l-sampai').value||todayStr(); }
+  return [dari, sampai];
+}
+function renderLaporan(){
+  const [dari, sampai] = rentangTanggal();
+  const jualF = penjualan.filter(p=>tgl(p.tanggal)>=dari && tgl(p.tanggal)<=sampai);
+  const beliF = belanja.filter(p=>tgl(p.tanggal)>=dari && tgl(p.tanggal)<=sampai);
+  const totalJual = sum(jualF, p=>p.total);
+  const byKat = kat => sum(beliF.filter(p=>p.kategori_nama===kat), p=>p.total);
+  const rambakMentah = byKat('Rambak Mentah'), minyak = byKat('Minyak Goreng');
+  const kemasan = byKat('Plastik Kemasan') + byKat('Label / Stiker') + byKat('Tali / Karet');
+  const upah = byKat('Upah Bungkus Rambak');
+  const totalBelanja = sum(beliF, p=>p.total);
+  const lain = totalBelanja - rambakMentah - minyak - kemasan - upah;
+  const laba = totalJual - totalBelanja;
+
+  const rankPasar = {};
+  jualF.forEach(p=>{ rankPasar[p.pasar_nama]=(rankPasar[p.pasar_nama]||0)+Number(p.total||0); });
+  const sorted = Object.entries(rankPasar).sort((a,b)=>b[1]-a[1]);
+  const tipeOf = nama => (master.pasar.find(m=>m.nama===nama)||{tipe:inferTipe(nama)}).tipe;
+  const pasarRows = sorted.filter(([n])=>tipeOf(n)!=='catering');
+  const cateringRows = sorted.filter(([n])=>tipeOf(n)==='catering');
+
+  $('l-hasil').innerHTML = `
+    <h3>Laba Rugi: ${dari} s/d ${sampai}</h3>
+    <div class="tbl-wrap"><table>
+      <tr><td>Total Penjualan</td><td style="text-align:right">${rp(totalJual)}</td></tr>
+      <tr><td>Belanja Rambak Mentah</td><td style="text-align:right">${rp(rambakMentah)}</td></tr>
+      <tr><td>Belanja Minyak Goreng</td><td style="text-align:right">${rp(minyak)}</td></tr>
+      <tr><td>Belanja Plastik+Label+Tali</td><td style="text-align:right">${rp(kemasan)}</td></tr>
+      <tr><td>Upah Bungkus</td><td style="text-align:right">${rp(upah)}</td></tr>
+      <tr><td>Belanja Lain-lain</td><td style="text-align:right">${rp(lain)}</td></tr>
+      <tr><td><strong>LABA BERSIH</strong></td><td style="text-align:right"><strong style="color:${laba>=0?'var(--green)':'var(--red)'}">${rp(laba)}</strong></td></tr>
+    </table></div>
+    <h4>Ranking Pasar Paling Laris</h4>
+    <div class="tbl-wrap"><table>${pasarRows.map(([n,v],i)=>`<tr><td>${i+1}. ${esc(n)}</td><td style="text-align:right">${rp(v)}</td></tr>`).join('')||'<tr><td>Tidak ada data.</td></tr>'}</table></div>
+    <h4>Ranking Catering Order Terbesar</h4>
+    <div class="tbl-wrap"><table>${cateringRows.map(([n,v],i)=>`<tr><td>${i+1}. ${esc(n)}</td><td style="text-align:right">${rp(v)}</td></tr>`).join('')||'<tr><td>Tidak ada data.</td></tr>'}</table></div>
+  `;
+}
+
+function renderKas(){
+  $('k-modal').textContent = rp(modal);
+  let entri = [];
+  penjualan.filter(isKasMasuk).forEach(p=>entri.push({tgl:tgl(p.tanggal), ket:'Jual - '+p.pasar_nama, masuk:Number(p.total), keluar:0}));
+  belanja.forEach(b=>entri.push({tgl:tgl(b.tanggal), ket:'Beli - '+b.kategori_nama+' ('+b.nama_barang+')', masuk:0, keluar:Number(b.total)}));
+  entri.sort((a,b)=>a.tgl.localeCompare(b.tgl));
+  let saldo = modal;
+  $('k-list').innerHTML = entri.map(e=>{
+    saldo += e.masuk - e.keluar;
+    return `<tr><td>${e.tgl.slice(5)}</td><td>${esc(e.ket)}</td><td>${e.masuk?rp(e.masuk):'-'}</td><td>${e.keluar?rp(e.keluar):'-'}</td><td>${rp(saldo)}</td></tr>`;
+  }).join('') || '<tr><td colspan=5>Belum ada transaksi.</td></tr>';
+
+  const bon = penjualan.filter(isBonBelumLunas).sort((a,b)=>tgl(a.tanggal).localeCompare(tgl(b.tanggal)));
+  $('k-bon').innerHTML = bon.map(p=>{
+    const hari = Math.floor((new Date(todayStr())-new Date(tgl(p.tanggal)))/86400000);
+    return `<tr><td>${tgl(p.tanggal).slice(5)}</td><td>${esc(p.pasar_nama)}</td><td>${rp(p.total)}</td><td>${hari} hari</td>
+      <td><button class="btn small" onclick="tandaiLunas(${JSON.stringify(p.id)})">Lunas</button></td></tr>`;
+  }).join('') || '<tr><td colspan=5>Tidak ada bon belum lunas.</td></tr>';
+}
+async function tandaiLunas(id){
+  try{
+    ck(await sb.from('tb_penjualan').update({status_bayar:'Lunas'}).eq('id', id));
+    await reloadTx(); renderKas(); renderDashboard();
+  }catch(e){ alert('Gagal: '+e.message); }
+}
+
+/* ===== MASTER DATA ===== */
+async function renderMaster(){
+  await loadMaster().catch(()=>{});
+  $('m-pasarList').innerHTML = master.pasar.map(p=>`
+    <div class="master-item"><span>${esc(p.nama)} <span class="tag">${p.tipe}</span></span>
+    <button class="btn danger small" onclick="hapusMaster('tb_pasar',${JSON.stringify(p.id)})">Hapus</button></div>`).join('');
+  $('m-jenisList').innerHTML = master.produk.map(j=>`
+    <div class="master-item"><span>${esc(j.nama)} - ${rp(j.harga)}</span>
+    <button class="btn danger small" onclick="hapusMaster('tb_produk',${JSON.stringify(j.id)})">Hapus</button></div>`).join('');
+  $('m-kategoriList').innerHTML = master.kategori.map(k=>`
+    <div class="master-item"><span>${esc(k.nama)}</span>
+    <button class="btn danger small" onclick="hapusMaster('tb_kategori_belanja',${JSON.stringify(k.id)})">Hapus</button></div>`).join('');
+}
+async function hapusMaster(tabel, id){
+  if(!confirm('Hapus item ini?')) return;
+  try{ ck(await sb.from(tabel).delete().eq('id', id)); await loadMaster(); renderMaster(); }
+  catch(e){ alert('Gagal hapus: '+e.message); }
+}
+async function tambahPasar(){
+  const nama = $('m-pasarNama').value.trim(); if(!nama) return;
+  try{ ck(await sb.from('tb_pasar').insert({nama, tipe:$('m-pasarTipe').value})); $('m-pasarNama').value=''; await loadMaster(); renderMaster(); }
+  catch(e){ alert('Gagal tambah: '+e.message); }
+}
+async function tambahJenis(){
+  const nama = $('m-jenisNama').value.trim(); if(!nama) return;
+  try{
+    ck(await sb.from('tb_produk').insert({nama, harga:+$('m-jenisHarga').value||0}));
+    $('m-jenisNama').value=''; $('m-jenisHarga').value=''; await loadMaster(); renderMaster();
+  }catch(e){ alert('Gagal tambah: '+e.message); }
+}
+async function tambahKategori(){
+  const nama = $('m-kategoriNama').value.trim(); if(!nama) return;
+  try{ ck(await sb.from('tb_kategori_belanja').insert({nama})); $('m-kategoriNama').value=''; await loadMaster(); renderMaster(); }
+  catch(e){ alert('Gagal tambah: '+e.message); }
+}
+
+/* ===== START ===== */
+(async function boot(){
+  try{
+    if(await tryConnectAndLoad()) gotoPage('dashboard');
+    else{
+      gotoPage('setting');
+      notice('set-notice','Isi SUPABASE_URL dan SUPABASE_ANON_KEY lalu tekan Simpan & Hubungkan.','');
+    }
+  }catch(e){
+    gotoPage('setting');
+    notice('set-notice','Gagal terhubung: '+e.message+'. Jalankan supabase/schema.sql di SQL Editor jika tabel/RLS belum ada.','err');
+  }
+})();
+</script>
+</body>
+</html>
