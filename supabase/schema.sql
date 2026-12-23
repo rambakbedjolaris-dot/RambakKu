@@ -8,8 +8,18 @@
 create table if not exists public.tb_setting (
   id uuid primary key default gen_random_uuid(),
   modal_awal numeric(15, 2) not null default 0,
+  persediaan_bahan numeric(15, 2) not null default 0,
+  peralatan_produksi numeric(15, 2) not null default 0,
+  utang_usaha numeric(15, 2) not null default 0,
+  prive_periode numeric(15, 2) not null default 0,
   created_at timestamptz not null default now()
 );
+
+-- Jika tb_setting sudah ada tanpa kolom neraca:
+-- alter table public.tb_setting add column if not exists persediaan_bahan numeric(15, 2) not null default 0;
+-- alter table public.tb_setting add column if not exists peralatan_produksi numeric(15, 2) not null default 0;
+-- alter table public.tb_setting add column if not exists utang_usaha numeric(15, 2) not null default 0;
+-- alter table public.tb_setting add column if not exists prive_periode numeric(15, 2) not null default 0;
 
 create table if not exists public.tb_pasar (
   id uuid primary key default gen_random_uuid(),

@@ -61,7 +61,8 @@
     background:#fef3c7; color:#92400e; border-bottom:1px solid #fcd34d;
   }
   body.db-offline #conn-banner{display:block;}
-  main{padding:16px; max-width:640px; margin:0 auto; padding-bottom:calc(48px + env(safe-area-inset-bottom,0));}
+  main{padding:16px; max-width:640px; margin:0 auto; padding-bottom:calc(48px + env(safe-area-inset-bottom,0)); width:100%; box-sizing:border-box;}
+  main:has(#page-laporan.active){max-width:min(900px, 100%);}
   .page{display:none;}
   .page.active{display:block;}
   .card{background:var(--card); border:1px solid var(--border); border-radius:14px; padding:16px; margin-bottom:14px;}
@@ -113,6 +114,80 @@
   .notice.show{display:block;}
   .notice.err{background:var(--redBg); color:var(--red);}
   .notice.ok{background:var(--greenBg); color:var(--green);}
+  .dash-sub{font-size:12px;color:var(--muted);margin:0 0 10px;}
+  .lr-report{font-size:14px;line-height:1.45;}
+  .lr-hdr{text-align:center;margin:0 0 18px;padding-bottom:12px;border-bottom:1px solid var(--border);}
+  .lr-hdr .lr-t1{font-size:18px;font-weight:bold;}
+  .lr-hdr .lr-t2{font-size:16px;font-weight:bold;margin-top:6px;}
+  .lr-hdr .lr-t3{font-size:13px;color:var(--muted);margin-top:8px;}
+  .lr-table{width:100%;border-collapse:collapse;table-layout:fixed;}
+  .lr-table td{padding:5px 4px;vertical-align:top;}
+  .lr-desc{width:58%;text-align:left;}
+  .lr-amt{width:42%;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
+  .lr-section td{font-weight:bold;padding-top:12px;font-size:13px;letter-spacing:.02em;}
+  .lr-indent .lr-desc{padding-left:1.1rem;}
+  .lr-indent2 .lr-desc{padding-left:1.75rem;font-weight:bold;}
+  .lr-ul .lr-amt{border-bottom:1px solid var(--text);}
+  .lr-subtotal .lr-desc{font-weight:bold;}
+  .lr-final .lr-desc{font-weight:bold;font-size:15px;text-transform:uppercase;}
+  .lr-final .lr-amt{font-weight:bold;font-size:15px;border-bottom:3px double var(--text);padding-bottom:2px;}
+  .lr-final.rugi .lr-amt{color:var(--red);}
+  .lr-final.laba .lr-amt{color:var(--green);}
+  .l-seg{display:flex;gap:0;margin:12px 0 14px;border:1px solid var(--border);border-radius:10px;overflow:hidden;}
+  .l-seg button{flex:1;padding:12px 8px;border:none;background:var(--bg);color:var(--muted);font-size:13px;font-weight:bold;cursor:pointer;}
+  .l-seg button.active{background:var(--primary);color:#fff;}
+  .l-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;}
+  .l-actions .btn{margin-top:0;flex:1;min-width:140px;}
+  #l-hasil.laporan-neraca-card{
+    width:100%; max-width:100%; box-sizing:border-box; overflow:visible;
+    padding:18px 16px 20px;
+  }
+  .lr-report--neraca{width:100%; max-width:100%; box-sizing:border-box; overflow:visible;}
+  .lr-report--neraca .lr-hdr{width:100%; box-sizing:border-box;}
+  .lr-report--neraca .lr-t1{color:var(--primary);}
+  .nr-grid{
+    display:grid; grid-template-columns:1fr; gap:16px; margin-top:8px;
+    width:100%; max-width:100%; box-sizing:border-box; align-items:stretch;
+  }
+  .nr-col{
+    border:1px solid var(--border); border-radius:12px; padding:14px 16px;
+    box-sizing:border-box; min-width:0; height:100%;
+    display:flex; flex-direction:column;
+  }
+  .nr-col h4{margin:0 0 12px;font-size:14px;text-align:center;text-transform:uppercase;letter-spacing:.03em;flex-shrink:0;}
+  .nr-table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed;box-sizing:border-box;}
+  .nr-table td{padding:6px 0;vertical-align:top;line-height:1.35;}
+  .nr-table td:first-child{
+    width:58%; padding-right:12px; word-wrap:break-word; overflow-wrap:anywhere; hyphens:auto;
+  }
+  .nr-table .nr-amt{
+    width:42%; text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums;
+    padding-left:8px;
+  }
+  .nr-sub td{font-weight:bold;padding-top:8px;border-top:1px solid var(--border);}
+  .nr-total td{font-weight:bold;font-size:14px;padding-top:12px;border-top:2px solid var(--text);}
+  .nr-indent td:first-child{padding-left:0.75rem;}
+  .nr-indent2 td:first-child{padding-left:1.25rem;}
+  .nr-hint{font-size:11px;color:var(--muted);cursor:help;border-bottom:1px dotted var(--muted);}
+  .nr-balance{
+    margin-top:16px; padding:12px 14px; border-radius:10px; font-size:13px; font-weight:bold;
+    text-align:center; width:100%; max-width:100%; box-sizing:border-box; line-height:1.4;
+  }
+  .nr-balance.ok{background:var(--greenBg);color:var(--green);}
+  .nr-balance.warn{background:#fef3c7;color:#92400e;}
+  #page-laporan .laporan-print-btn{width:100%; box-sizing:border-box; max-width:100%;}
+  @media (min-width:768px){
+    #l-hasil.laporan-neraca-card{padding:20px 20px 24px;}
+    .nr-grid{grid-template-columns:repeat(2, minmax(0, 1fr)); gap:16px;}
+    .nr-table{font-size:13px; flex:1; min-height:100%; display:flex; flex-direction:column;}
+    .nr-table tbody{display:flex; flex-direction:column; flex:1; width:100%;}
+    .nr-table tr.nr-total{margin-top:auto;}
+  }
+  @media (max-width:767px){
+    #l-hasil.laporan-neraca-card{padding:16px 14px 18px;}
+    .nr-table{font-size:14px;}
+    .nr-table td:first-child{padding-right:10px;}
+  }
   @media (max-width:420px){
     header h1{font-size:20px;}
     header p{font-size:13px;}
@@ -129,9 +204,16 @@
     .bar-lbl{font-size:11px;}
   }
   @media print{
-    nav,.no-print,#conn-banner{display:none !important;}
-    body{background:#fff;}
-    main{max-width:100%;}
+    nav,.no-print,#conn-banner,header,.lr-no-print,.l-seg,.l-actions{display:none !important;}
+    body{background:#fff;color:#000;}
+    main{max-width:100%;padding:0 8px;}
+    .card{border:none;box-shadow:none;padding:0;margin:0;}
+    #l-hasil.card{border:none;}
+    main:has(#page-laporan.active){max-width:100%;}
+    .lr-report,.lr-table td,.nr-table td{color:#000;}
+    .nr-grid{gap:12px;}
+    .lr-hdr{border-color:#000;}
+    .lr-ul .lr-amt,.lr-final .lr-amt{border-color:#000;}
   }
 </style>
 </head>
@@ -163,6 +245,19 @@
       <input type="number" id="set-modal" min="0">
       <button class="btn secondary" onclick="simpanModal()">Simpan Modal Awal</button>
     </div>
+    <div class="card">
+      <h3>Data Pendukung Neraca (opsional)</h3>
+      <p style="font-size:13px;color:var(--muted);margin-top:0">Tersimpan di database Supabase (tabel <code>tb_setting</code>). Kosongkan = Rp 0.</p>
+      <label>Persediaan Bahan (Rambak, Minyak, Plastik)</label>
+      <input type="number" id="n-persediaan" min="0" step="1">
+      <label>Peralatan Produksi (Wajan, Kompor, dll.)</label>
+      <input type="number" id="n-peralatan" min="0" step="1">
+      <label>Utang Usaha / Pinjaman</label>
+      <input type="number" id="n-utang" min="0" step="1">
+      <label>Prive (Penarikan Pribadi)</label>
+      <input type="number" id="n-prive" min="0" step="1">
+      <button class="btn secondary" type="button" onclick="simpanDataNeraca()">Simpan Data Neraca</button>
+    </div>
   </section>
 
   <!-- DASHBOARD -->
@@ -180,6 +275,17 @@
       <h3>Grafik 7 Hari Terakhir</h3>
       <div class="bar-wrap" id="d-chart"></div>
       <div class="legend"><span><i class="dot" style="background:var(--green)"></i>Penjualan</span><span><i class="dot" style="background:var(--red)"></i>Belanja</span></div>
+    </div>
+
+    <div class="card">
+      <h3>Ranking Pasar Paling Laris</h3>
+      <p class="dash-sub" id="d-rank-pasar-sub"></p>
+      <div class="tbl-wrap"><table><thead><tr><th>#</th><th>Pasar</th><th style="text-align:right">Omzet</th></tr></thead><tbody id="d-rank-pasar"></tbody></table></div>
+    </div>
+    <div class="card">
+      <h3>Ranking Catering Order Terbesar</h3>
+      <p class="dash-sub" id="d-rank-catering-sub"></p>
+      <div class="tbl-wrap"><table><thead><tr><th>#</th><th>Catering</th><th style="text-align:right">Omzet</th></tr></thead><tbody id="d-rank-catering"></tbody></table></div>
     </div>
 
     <div class="card">
@@ -242,23 +348,36 @@
 
   <!-- LAPORAN -->
   <section class="page" id="page-laporan">
-    <div class="card">
-      <h3>Laporan Laba Rugi</h3>
-      <label>Periode</label>
-      <select id="l-periode" onchange="gantiPeriode()">
-        <option value="harian">Hari Ini</option><option value="mingguan">7 Hari Terakhir</option>
-        <option value="bulanan">Bulan Ini</option><option value="custom">Pilih Tanggal Sendiri</option>
-      </select>
-      <div id="l-customWrap" style="display:none;">
-        <div class="grid2">
-          <div><label>Dari</label><input type="date" id="l-dari"></div>
-          <div><label>Sampai</label><input type="date" id="l-sampai"></div>
+    <div class="card lr-no-print">
+      <h3>Laporan Keuangan</h3>
+      <div class="l-seg" role="tablist">
+        <button type="button" id="l-tab-lr" class="active" onclick="setJenisLaporan('lr')">Laporan Laba Rugi</button>
+        <button type="button" id="l-tab-neraca" onclick="setJenisLaporan('neraca')">Neraca (Posisi Keuangan)</button>
+      </div>
+      <div id="l-filter-lr">
+        <label>Periode</label>
+        <select id="l-periode" onchange="gantiPeriode()">
+          <option value="harian">Hari Ini</option><option value="mingguan">7 Hari Terakhir</option>
+          <option value="bulanan">Bulan Ini</option><option value="custom">Pilih Tanggal Sendiri</option>
+        </select>
+        <div id="l-customWrap" style="display:none;">
+          <div class="grid2">
+            <div><label>Dari</label><input type="date" id="l-dari"></div>
+            <div><label>Sampai</label><input type="date" id="l-sampai"></div>
+          </div>
         </div>
       </div>
-      <button class="btn secondary" onclick="renderLaporan()">Tampilkan</button>
+      <div id="l-filter-neraca" style="display:none;">
+        <label>Per Tanggal</label>
+        <input type="date" id="l-neraca-tgl">
+      </div>
+      <div class="l-actions">
+        <button type="button" class="btn secondary" onclick="renderLaporanAktif()">Tampilkan</button>
+        <button type="button" class="btn secondary no-print" onclick="eksporLaporanSpreadsheet()">Ekspor ke Spreadsheet</button>
+      </div>
     </div>
     <div class="card" id="l-hasil"></div>
-    <button class="btn no-print" onclick="window.print()">🖨️ Print / Simpan PDF</button>
+    <button type="button" class="btn no-print laporan-print-btn" onclick="window.print()">🖨️ Print / Simpan PDF</button>
   </section>
 
   <!-- KAS -->
@@ -310,6 +429,9 @@
 /* ===== HELPER ===== */
 const $ = id => document.getElementById(id);
 const rp = n => 'Rp ' + Math.round(Number(n)||0).toLocaleString('id-ID');
+const rpParen = n => '(' + rp(Math.abs(Number(n)||0)) + ')';
+const fmtTglId = iso => { const s=tgl(iso); return s ? `${s.slice(8,10)}/${s.slice(5,7)}/${s.slice(0,4)}` : ''; };
+const lineJualTotal = p => Number(p.total||0) || (Number(p.jumlah||0)*Number(p.harga_jual||0));
 const localDate = (d=new Date()) => new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
 const todayStr = () => localDate();
 const tgl = x => String(x||'').slice(0,10);
@@ -356,6 +478,7 @@ const BAKUL_FALLBACK_BY_PASAR = {
 };
 const pasarKey = n => String(n || '').trim().toLowerCase();
 let modal = null, settingId = null;
+let neracaSetting = { persediaan: 0, peralatan: 0, utang: 0, prive: 0 };
 let penjualan = [], belanja = [];
 const DEFAULT_URL = 'https://ltlgqlirvgkjdderrmxw.supabase.co';
 const DEFAULT_KEY = 'sb_publishable_2VxOyAo_WxFbrt3evayZCQ_U0YMLIBm';
@@ -397,7 +520,26 @@ const hasBakedConfig = () => !!(CFG.url && CFG.key);
 function resetData(){
   master = {pasar:[], produk:[], kategori:[], bakul:[]};
   settingId = null;
+  neracaSetting = { persediaan: 0, peralatan: 0, utang: 0, prive: 0 };
   penjualan = []; belanja = [];
+}
+function applySettingRow(row){
+  if(!row) return;
+  settingId = row.id ?? settingId;
+  if(row.modal_awal != null) modal = Number(row.modal_awal);
+  neracaSetting = {
+    persediaan: Number(row.persediaan_bahan ?? 0),
+    peralatan: Number(row.peralatan_produksi ?? 0),
+    utang: Number(row.utang_usaha ?? 0),
+    prive: Number(row.prive_periode ?? 0)
+  };
+  syncNeracaCacheLokal();
+}
+function syncNeracaCacheLokal(){
+  localStorage.setItem('rk_neraca_persediaan', String(neracaSetting.persediaan));
+  localStorage.setItem('rk_neraca_peralatan', String(neracaSetting.peralatan));
+  localStorage.setItem('rk_neraca_utang', String(neracaSetting.utang));
+  localStorage.setItem('rk_neraca_prive', String(neracaSetting.prive));
 }
 function setDbReady(ready){
   dbReady = !!ready;
@@ -520,9 +662,12 @@ async function loadMaster(){
   detectProdukIsActiveColumn(pr);
   master.produk = sortProdukKatalog(pr.map(mapProdukRow));
   master.kategori = ka.map(r=>({id:r.id, nama:r.nama??r.nama_kategori??''}));
-  settingId = se[0]?.id ?? null;
-  if(se[0] != null) modal = Number(se[0].modal_awal);
-  else if(modal == null) modal = 0;
+  if(se[0] != null) applySettingRow(se[0]);
+  else{
+    settingId = null;
+    if(modal == null) modal = 0;
+    neracaSetting = { persediaan: 0, peralatan: 0, utang: 0, prive: 0 };
+  }
   await ensureProdukKatalog();
   await loadBakul();
 }
@@ -660,7 +805,7 @@ function gotoPage(id){
   if(id==='dashboard') renderDashboard();
   if(id==='jual') renderJualPage();
   if(id==='beli') renderBeliPage();
-  if(id==='laporan') renderLaporan();
+  if(id==='laporan') initLaporanPage();
   if(id==='kas') renderKas();
   if(id==='master') renderMaster();
 }
@@ -669,6 +814,7 @@ function gotoPage(id){
 function renderSetting(){
   $('set-url').value = CFG.url; $('set-key').value = CFG.key;
   $('set-modal').value = modal ?? '';
+  loadFormNeraca();
   const st = $('set-status');
   if(st){
     if(dbReady) st.textContent = 'Status: terhubung ke Supabase';
@@ -822,7 +968,53 @@ function renderListBeli(){
 const isKasMasuk = p => ['Cash','Transfer'].includes(p.cara_bayar) && p.status_bayar==='Lunas';
 const isBonBelumLunas = p => p.cara_bayar==='Bon' && p.status_bayar!=='Lunas';
 function hitungSisaKas(){
-  return Number(modal ?? 0) + sum(penjualan.filter(isKasMasuk), p=>p.total) - sum(belanja, b=>b.total);
+  return hitungSisaKasSampai(todayStr());
+}
+function hitungSisaKasSampai(asOf){
+  const m = Number(modal ?? 0);
+  const masuk = sum(penjualan.filter(p => isKasMasuk(p) && tgl(p.tanggal) <= asOf), lineJualTotal);
+  const keluar = sum(belanja.filter(b => tgl(b.tanggal) <= asOf), b => Number(b.total || 0));
+  return m + masuk - keluar;
+}
+function piutangBonSampai(asOf){
+  return sum(penjualan.filter(p => isBonBelumLunas(p) && tgl(p.tanggal) <= asOf), lineJualTotal);
+}
+function neracaInputs(){
+  return { ...neracaSetting };
+}
+function payloadNeracaDariForm(){
+  return {
+    persediaan_bahan: Number($('n-persediaan')?.value) || 0,
+    peralatan_produksi: Number($('n-peralatan')?.value) || 0,
+    utang_usaha: Number($('n-utang')?.value) || 0,
+    prive_periode: Number($('n-prive')?.value) || 0
+  };
+}
+async function simpanDataNeraca(){
+  if(!dbReady){ notice('set-notice', 'Hubungkan Supabase dulu.', 'err'); return; }
+  const payload = payloadNeracaDariForm();
+  try{
+    if(settingId){
+      ck(await sb.from('tb_setting').update(payload).eq('id', settingId));
+    }else{
+      const ins = ck(await sb.from('tb_setting').insert({
+        modal_awal: Number(modal ?? 0),
+        ...payload
+      }).select('*'));
+      applySettingRow(Array.isArray(ins) ? ins[0] : ins);
+    }
+    await loadMaster();
+    loadFormNeraca();
+    syncNeracaCacheLokal();
+    notice('set-notice', 'Data neraca berhasil disimpan ke Supabase.', 'ok');
+    if(jenisLaporan === 'neraca') renderLaporanAktif();
+  }catch(e){
+    notice('set-notice', 'Gagal simpan data neraca: ' + e.message, 'err');
+  }
+}
+function loadFormNeraca(){
+  const n = neracaInputs();
+  ['persediaan','peralatan','utang','prive'].forEach(k => { const el=$('n-'+k); if(el) el.value = n[k]; });
 }
 function totalJualTgl(t){ return sum(penjualan.filter(p=>tgl(p.tanggal)===t), p=>p.total); }
 function totalBeliTgl(t){ return sum(belanja.filter(p=>tgl(p.tanggal)===t), p=>p.total); }
@@ -855,9 +1047,46 @@ function renderDashboard(){
     .map(p=>`<tr><td>${tgl(p.tanggal).slice(5)}</td><td>${fmtTujuanJual(p)}</td><td>${rp(p.total)}</td></tr>`).join('') || '<tr><td>Belum ada data.</td></tr>';
   $('d-listBeli').innerHTML = [...belanja].sort((a,b)=>tgl(b.tanggal).localeCompare(tgl(a.tanggal))).slice(0,5)
     .map(p=>`<tr><td>${tgl(p.tanggal).slice(5)}</td><td>${esc(p.nama_barang)}</td><td>${rp(p.total)}</td></tr>`).join('') || '<tr><td>Belum ada data.</td></tr>';
+
+  const bulanDari = todayStr().slice(0, 8) + '01';
+  const bulanSampai = todayStr();
+  const jualBulan = penjualan.filter(p => tgl(p.tanggal) >= bulanDari && tgl(p.tanggal) <= bulanSampai);
+  const rank = buildRankings(jualBulan);
+  const periodeTxt = `Periode ${fmtTglId(bulanDari)} s/d ${fmtTglId(bulanSampai)} (bulan berjalan)`;
+  $('d-rank-pasar-sub').textContent = periodeTxt;
+  $('d-rank-catering-sub').textContent = periodeTxt;
+  $('d-rank-pasar').innerHTML = renderRankingRows(rank.pasar);
+  $('d-rank-catering').innerHTML = renderRankingRows(rank.catering);
+}
+
+function tipeTujuanJual(p){
+  const m = master.pasar.find(x => x.nama === p.pasar_nama || String(x.id) === String(p.pasar_id));
+  if(m?.tipe) return m.tipe;
+  return inferTipe(p.pasar_nama || '');
+}
+function buildRankings(jualF){
+  const rank = {};
+  jualF.forEach(p => {
+    const nama = p.pasar_nama || '—';
+    rank[nama] = (rank[nama] || 0) + lineJualTotal(p);
+  });
+  const sorted = Object.entries(rank).sort((a, b) => b[1] - a[1]);
+  const tipeOf = nama => (master.pasar.find(m => m.nama === nama) || { tipe: inferTipe(nama) }).tipe;
+  return {
+    pasar: sorted.filter(([n]) => tipeOf(n) !== 'catering'),
+    catering: sorted.filter(([n]) => tipeOf(n) === 'catering')
+  };
+}
+function renderRankingRows(rows){
+  return rows.map(([n, v], i) =>
+    `<tr><td>${i + 1}</td><td>${esc(n)}</td><td style="text-align:right">${rp(v)}</td></tr>`
+  ).join('') || '<tr><td colspan="3">Belum ada data.</td></tr>';
 }
 
 /* ===== LAPORAN ===== */
+let jenisLaporan = localStorage.getItem('rk_laporan_jenis') || 'lr';
+let laporanExportData = null;
+
 function gantiPeriode(){ $('l-customWrap').style.display = $('l-periode').value==='custom' ? 'block' : 'none'; }
 function rentangTanggal(){
   const p = $('l-periode').value; let dari, sampai = todayStr();
@@ -867,42 +1096,233 @@ function rentangTanggal(){
   else { dari = $('l-dari').value||todayStr(); sampai = $('l-sampai').value||todayStr(); }
   return [dari, sampai];
 }
-function renderLaporan(){
-  const [dari, sampai] = rentangTanggal();
-  const jualF = penjualan.filter(p=>tgl(p.tanggal)>=dari && tgl(p.tanggal)<=sampai);
-  const beliF = belanja.filter(p=>tgl(p.tanggal)>=dari && tgl(p.tanggal)<=sampai);
-  const totalJual = sum(jualF, p=>p.total);
-  const byKat = kat => sum(beliF.filter(p=>p.kategori_nama===kat), p=>p.total);
-  const rambakMentah = byKat('Rambak Mentah'), minyak = byKat('Minyak Goreng');
+function setJenisLaporan(jenis){
+  jenisLaporan = jenis === 'neraca' ? 'neraca' : 'lr';
+  localStorage.setItem('rk_laporan_jenis', jenisLaporan);
+  $('l-tab-lr')?.classList.toggle('active', jenisLaporan === 'lr');
+  $('l-tab-neraca')?.classList.toggle('active', jenisLaporan === 'neraca');
+  $('l-filter-lr').style.display = jenisLaporan === 'lr' ? 'block' : 'none';
+  $('l-filter-neraca').style.display = jenisLaporan === 'neraca' ? 'block' : 'none';
+  if(jenisLaporan === 'neraca' && !$('l-neraca-tgl').value) $('l-neraca-tgl').value = todayStr();
+}
+function renderLaporanAktif(){
+  if(jenisLaporan === 'neraca') renderNeraca();
+  else renderLaporan();
+}
+function initLaporanPage(){
+  setJenisLaporan(jenisLaporan);
+  if(!$('l-neraca-tgl').value) $('l-neraca-tgl').value = todayStr();
+  renderLaporanAktif();
+}
+
+function buildLabarugiData(dari, sampai){
+  const jualF = penjualan.filter(p => tgl(p.tanggal) >= dari && tgl(p.tanggal) <= sampai);
+  const beliF = belanja.filter(p => tgl(p.tanggal) >= dari && tgl(p.tanggal) <= sampai);
+  const pendapatanBaris = [
+    { label: 'Penjualan Pasar', tipe: 'pasar' },
+    { label: 'Penjualan Catering', tipe: 'catering' },
+    { label: 'Penjualan Rumah', tipe: 'rumah' }
+  ].map(row => ({
+    ...row,
+    nilai: sum(jualF.filter(p => tipeTujuanJual(p) === row.tipe), lineJualTotal)
+  }));
+  const totalJual = sum(jualF, lineJualTotal);
+  const byKat = kat => sum(beliF.filter(p => p.kategori_nama === kat), p => Number(p.total || 0));
+  const rambakMentah = byKat('Rambak Mentah');
+  const minyak = byKat('Minyak Goreng');
   const kemasan = byKat('Plastik Kemasan') + byKat('Label / Stiker') + byKat('Tali / Karet');
   const upah = byKat('Upah Bungkus Rambak');
-  const totalBelanja = sum(beliF, p=>p.total);
+  const totalBelanja = sum(beliF, p => Number(p.total || 0));
   const lain = totalBelanja - rambakMentah - minyak - kemasan - upah;
-  const laba = totalJual - totalBelanja;
+  const bebanBaris = [
+    { label: 'Belanja Rambak Mentah', nilai: rambakMentah },
+    { label: 'Belanja Minyak Goreng', nilai: minyak },
+    { label: 'Belanja Plastik + Label + Tali', nilai: kemasan },
+    { label: 'Upah Bungkus', nilai: upah },
+    { label: 'Belanja Lain-lain', nilai: lain }
+  ];
+  const totalBeban = totalBelanja;
+  const laba = totalJual - totalBeban;
+  return { dari, sampai, pendapatanBaris, bebanBaris, totalJual, totalBeban, laba };
+}
 
-  const rankPasar = {};
-  jualF.forEach(p=>{ rankPasar[p.pasar_nama]=(rankPasar[p.pasar_nama]||0)+Number(p.total||0); });
-  const sorted = Object.entries(rankPasar).sort((a,b)=>b[1]-a[1]);
-  const tipeOf = nama => (master.pasar.find(m=>m.nama===nama)||{tipe:inferTipe(nama)}).tipe;
-  const pasarRows = sorted.filter(([n])=>tipeOf(n)!=='catering');
-  const cateringRows = sorted.filter(([n])=>tipeOf(n)==='catering');
+function renderLaporan(){
+  const [dari, sampai] = rentangTanggal();
+  const data = buildLabarugiData(dari, sampai);
+  laporanExportData = { jenis: 'lr', ...data };
 
+  const lastPendIdx = data.pendapatanBaris.length - 1;
+  const pendapatanHtml = data.pendapatanBaris.map((row, i) => {
+    const ul = i === lastPendIdx ? ' lr-ul' : '';
+    return `<tr class="lr-indent${ul}"><td class="lr-desc">${esc(row.label)}</td><td class="lr-amt">${rp(row.nilai)}</td></tr>`;
+  }).join('');
+
+  const lastBebanIdx = data.bebanBaris.length - 1;
+  const bebanHtml = data.bebanBaris.map((row, i) => {
+    const ul = i === lastBebanIdx ? ' lr-ul' : '';
+    return `<tr class="lr-indent${ul}"><td class="lr-desc">${esc(row.label)}</td><td class="lr-amt">${rpParen(row.nilai)}</td></tr>`;
+  }).join('');
+
+  const labaLabel = data.laba >= 0 ? 'LABA BERSIH' : 'RUGI BERSIH';
+  const labaCls = data.laba >= 0 ? 'laba' : 'rugi';
+
+  $('l-hasil').classList.remove('laporan-neraca-card');
   $('l-hasil').innerHTML = `
-    <h3>Laba Rugi: ${dari} s/d ${sampai}</h3>
-    <div class="tbl-wrap"><table>
-      <tr><td>Total Penjualan</td><td style="text-align:right">${rp(totalJual)}</td></tr>
-      <tr><td>Belanja Rambak Mentah</td><td style="text-align:right">${rp(rambakMentah)}</td></tr>
-      <tr><td>Belanja Minyak Goreng</td><td style="text-align:right">${rp(minyak)}</td></tr>
-      <tr><td>Belanja Plastik+Label+Tali</td><td style="text-align:right">${rp(kemasan)}</td></tr>
-      <tr><td>Upah Bungkus</td><td style="text-align:right">${rp(upah)}</td></tr>
-      <tr><td>Belanja Lain-lain</td><td style="text-align:right">${rp(lain)}</td></tr>
-      <tr><td><strong>LABA BERSIH</strong></td><td style="text-align:right"><strong style="color:${laba>=0?'var(--green)':'var(--red)'}">${rp(laba)}</strong></td></tr>
-    </table></div>
-    <h4>Ranking Pasar Paling Laris</h4>
-    <div class="tbl-wrap"><table>${pasarRows.map(([n,v],i)=>`<tr><td>${i+1}. ${esc(n)}</td><td style="text-align:right">${rp(v)}</td></tr>`).join('')||'<tr><td>Tidak ada data.</td></tr>'}</table></div>
-    <h4>Ranking Catering Order Terbesar</h4>
-    <div class="tbl-wrap"><table>${cateringRows.map(([n,v],i)=>`<tr><td>${i+1}. ${esc(n)}</td><td style="text-align:right">${rp(v)}</td></tr>`).join('')||'<tr><td>Tidak ada data.</td></tr>'}</table></div>
+    <div class="lr-report">
+      <header class="lr-hdr">
+        <div class="lr-t1">Rambak Bedjo Laris</div>
+        <div class="lr-t2">Laporan Laba Rugi</div>
+        <div class="lr-t3">Periode ${fmtTglId(dari)} s/d ${fmtTglId(sampai)} (dalam Rupiah)</div>
+      </header>
+      <table class="lr-table" role="presentation">
+        <tr class="lr-section"><td class="lr-desc">PENDAPATAN</td><td class="lr-amt"></td></tr>
+        ${pendapatanHtml}
+        <tr class="lr-subtotal lr-indent2"><td class="lr-desc">Jumlah Pendapatan</td><td class="lr-amt">${rp(data.totalJual)}</td></tr>
+        <tr class="lr-section"><td class="lr-desc">BEBAN-BEBAN</td><td class="lr-amt"></td></tr>
+        ${bebanHtml}
+        <tr class="lr-subtotal lr-indent2"><td class="lr-desc">Jumlah Beban</td><td class="lr-amt">${rpParen(data.totalBeban)}</td></tr>
+        <tr class="lr-final ${labaCls}"><td class="lr-desc">${labaLabel}</td><td class="lr-amt">${rp(Math.abs(data.laba))}</td></tr>
+      </table>
+    </div>
   `;
+}
+
+function buildNeracaData(asOf){
+  const ni = neracaInputs();
+  const kas = hitungSisaKasSampai(asOf);
+  const piutang = piutangBonSampai(asOf);
+  const totalAsetLancar = kas + ni.persediaan + piutang;
+  const totalAsetTetap = ni.peralatan;
+  const totalAset = totalAsetLancar + totalAsetTetap;
+  const bulanDari = asOf.slice(0, 8) + '01';
+  const labaPeriode = buildLabarugiData(bulanDari, asOf).laba;
+  const modalAwal = Number(modal ?? 0);
+  const totalKewajiban = ni.utang;
+  const totalEkuitas = modalAwal + labaPeriode - ni.prive;
+  const totalPasiva = totalKewajiban + totalEkuitas;
+  const selisih = totalAset - totalPasiva;
+  return {
+    asOf, ni, kas, piutang, totalAsetLancar, totalAsetTetap, totalAset,
+    modalAwal, labaPeriode, totalKewajiban, totalEkuitas, totalPasiva, selisih,
+    labaPeriodeDari: bulanDari
+  };
+}
+
+function renderNeraca(){
+  const asOf = $('l-neraca-tgl').value || todayStr();
+  const n = buildNeracaData(asOf);
+  laporanExportData = { jenis: 'neraca', ...n };
+  const kasTip = 'Modal awal + penjualan Cash/Transfer (lunas) − total belanja, s.d. tanggal neraca. Bon belum lunas tidak masuk kas.';
+  const piutangRow = n.piutang > 0 ? `<tr class="nr-indent"><td>Piutang Bon (belum lunas)</td><td class="nr-amt">${rp(n.piutang)}</td></tr>` : '';
+  const balanceCls = Math.abs(n.selisih) < 1 ? 'ok' : 'warn';
+  const balanceTxt = Math.abs(n.selisih) < 1
+    ? '✓ Neraca seimbang (TOTAL ASET = TOTAL KEWAJIBAN & EKUITAS)'
+  : `⚠ Selisih: ${rp(n.selisih)} — TOTAL ASET ${rp(n.totalAset)} vs TOTAL K&E ${rp(n.totalPasiva)}`;
+
+  $('l-hasil').classList.add('laporan-neraca-card');
+  $('l-hasil').innerHTML = `
+    <div class="lr-report lr-report--neraca">
+      <header class="lr-hdr">
+        <div class="lr-t1">Rambak Bedjo Laris</div>
+        <div class="lr-t2">Neraca Sederhana (Laporan Posisi Keuangan)</div>
+        <div class="lr-t3">Per Tanggal ${fmtTglId(asOf)} (dalam Rupiah)</div>
+      </header>
+      <div class="nr-grid">
+        <div class="nr-col">
+          <h4>Aset (Harta)</h4>
+          <table class="nr-table">
+            <tr><td colspan="2"><strong>Aset Lancar</strong></td></tr>
+            <tr class="nr-indent"><td><span class="nr-hint" title="${esc(kasTip)}">Kas / Uang Tunai</span></td><td class="nr-amt">${rp(n.kas)}</td></tr>
+            <tr class="nr-indent"><td>Persediaan Bahan (Rambak, Minyak, Plastik)</td><td class="nr-amt">${rp(n.ni.persediaan)}</td></tr>
+            ${piutangRow}
+            <tr class="nr-sub nr-indent2"><td>Total Aset Lancar</td><td class="nr-amt">${rp(n.totalAsetLancar)}</td></tr>
+            <tr><td colspan="2" style="padding-top:10px"><strong>Aset Tetap</strong></td></tr>
+            <tr class="nr-indent"><td>Peralatan Produksi (Wajan, Kompor, dll.)</td><td class="nr-amt">${rp(n.ni.peralatan)}</td></tr>
+            <tr class="nr-total"><td>TOTAL ASET</td><td class="nr-amt">${rp(n.totalAset)}</td></tr>
+          </table>
+        </div>
+        <div class="nr-col">
+          <h4>Kewajiban &amp; Ekuitas (Modal)</h4>
+          <table class="nr-table">
+            <tr><td colspan="2"><strong>Kewajiban (Utang)</strong></td></tr>
+            <tr class="nr-indent"><td>Utang Usaha / Pinjaman</td><td class="nr-amt">${rp(n.ni.utang)}</td></tr>
+            <tr class="nr-sub nr-indent2"><td>Total Kewajiban</td><td class="nr-amt">${rp(n.totalKewajiban)}</td></tr>
+            <tr><td colspan="2" style="padding-top:10px"><strong>Ekuitas (Modal Pemilik)</strong></td></tr>
+            <tr class="nr-indent"><td>Modal Awal Pemilik</td><td class="nr-amt">${rp(n.modalAwal)}</td></tr>
+            <tr class="nr-indent"><td title="Laba rugi ${fmtTglId(n.labaPeriodeDari)} s/d ${fmtTglId(asOf)}">Laba Bersih Periode Ini</td><td class="nr-amt">${rp(n.labaPeriode)}</td></tr>
+            <tr class="nr-indent"><td>Prive (Penarikan Pribadi)</td><td class="nr-amt">${rpParen(n.ni.prive)}</td></tr>
+            <tr class="nr-sub nr-indent2"><td>Total Ekuitas</td><td class="nr-amt">${rp(n.totalEkuitas)}</td></tr>
+            <tr class="nr-total"><td>TOTAL KEWAJIBAN &amp; EKUITAS</td><td class="nr-amt">${rp(n.totalPasiva)}</td></tr>
+          </table>
+        </div>
+      </div>
+      <div class="nr-balance ${balanceCls}">${balanceTxt}</div>
+    </div>
+  `;
+}
+
+function csvCell(v){
+  const s = String(v ?? '').replace(/"/g, '""');
+  return /[;"\n]/.test(s) ? `"${s}"` : s;
+}
+function unduhCsv(namaFile, baris){
+  const body = baris.map(r => r.map(csvCell).join(';')).join('\n');
+  const blob = new Blob(['\ufeff' + body], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = namaFile;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+function eksporLaporanSpreadsheet(){
+  if(!laporanExportData){ renderLaporanAktif(); }
+  const d = laporanExportData;
+  if(!d){ alert('Tampilkan laporan dulu.'); return; }
+  if(d.jenis === 'lr'){
+    const rows = [
+      ['Rambak Bedjo Laris'],
+      ['Laporan Laba Rugi'],
+      [`Periode ${fmtTglId(d.dari)} s/d ${fmtTglId(d.sampai)}`],
+      [],
+      ['PENDAPATAN',''],
+      ...d.pendapatanBaris.map(r => [r.label, r.nilai]),
+      ['Jumlah Pendapatan', d.totalJual],
+      [],
+      ['BEBAN-BEBAN',''],
+      ...d.bebanBaris.map(r => [r.label, r.nilai]),
+      ['Jumlah Beban', d.totalBeban],
+      [],
+      [d.laba >= 0 ? 'LABA BERSIH' : 'RUGI BERSIH', Math.abs(d.laba)]
+    ];
+    unduhCsv(`laba-rugi_${d.dari}_${d.sampai}.csv`, rows);
+    return;
+  }
+  const n = d;
+  const rows = [
+    ['Rambak Bedjo Laris'],
+    ['Neraca Sederhana'],
+    [`Per Tanggal ${fmtTglId(n.asOf)}`],
+    [],
+    ['ASET',''],
+    ['Aset Lancar',''],
+    ['Kas / Uang Tunai', n.kas],
+    ['Persediaan Bahan', n.ni.persediaan],
+    ...(n.piutang > 0 ? [['Piutang Bon', n.piutang]] : []),
+    ['Total Aset Lancar', n.totalAsetLancar],
+    ['Aset Tetap',''],
+    ['Peralatan Produksi', n.ni.peralatan],
+    ['TOTAL ASET', n.totalAset],
+    [],
+    ['KEWAJIBAN & EKUITAS',''],
+    ['Total Kewajiban', n.totalKewajiban],
+    ['Modal Awal Pemilik', n.modalAwal],
+    ['Laba Bersih Periode Ini', n.labaPeriode],
+    ['Prive', -n.ni.prive],
+    ['Total Ekuitas', n.totalEkuitas],
+    ['TOTAL KEWAJIBAN & EKUITAS', n.totalPasiva],
+    ['Selisih Balance', n.selisih]
+  ];
+  unduhCsv(`neraca_${n.asOf}.csv`, rows);
 }
 
 function renderKas(){
